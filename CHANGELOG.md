@@ -2,6 +2,35 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su Keep a Changelog.
 
+## [3.0.0] - 2026-11-28
+
+> **Nota: minor changes.** Versione applicativa sempre **3.0.0**; questa voce
+> raccoglie i fix incrementali del firmware ESP-IDF senza cambio di versione.
+
+### Corretto
+
+- **SSID/beacon spam**: template beacon 2.x completo (109 byte, RSN/WPA2,
+  rates e DS), modalità promiscua e hop canali 1-11 ogni 8 frame.
+- **Nomi musica su SD**: abilitati FATFS LFN e UTF-8; album e brani non
+  mostrano più gli alias 8.3 (`THEDAR~1`).
+- **Giochi Wren**: framebuffer 16bpp creato una volta e mai rilasciato,
+  landscape automatico, gate 116 KB, stack task 20 KB, audio/netif liberati
+  prima della VM. 2048/breakout/flappy verificati anche con 50 KB di heap
+  occupati.
+- **Giochi nativi**: rotazione scelta con `width > height`, ripristino della
+  rotazione utente all'uscita.
+- **Deauth**: patch post-build per il filtro IDF 5.4 (`patch_raw_tx.py`),
+  verificata con `deauth-tx=OK`.
+- **Store**: `downloadGame()` riconnette il WiFi spento dal runtime Wren.
+- **Boot**: framebuffer allocato direttamente nella rotazione salvata.
+
+### Aggiunto
+
+- Firmware ESP-IDF 3.0 con Musica, BLE, WiFi/offensive, IR, Strumenti,
+  Store, giochi, Chat, Zorbo e test seriale.
+- Documentazione: `docs/3.0-STATO.md`, `docs/TEST-3.0-SERIALE.md`,
+  `docs/AVVISO-LEGALE.md`, `COSA-NON-FATTO.md`.
+
 ## [2.3.4] - 2026-11-25
 
 ### Corretto
