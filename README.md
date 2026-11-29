@@ -1,12 +1,97 @@
-# ORBIT OS
+# OrbitOS 3.0
 
-> **OrbitOS 3.0 (ESP-IDF)** — nuovo firmware in `firmware/`, C++17 su
-> ESP-IDF 5.4, senza Arduino. Include Home, Store, Giochi, Musica, BLE,
-> WiFi/offensive, IR, Strumenti, Chat e Zorbo; stato e limiti in
-> `docs/3.0-STATO.md` e `COSA-NON-FATTO.md`. Il firmware 2.x qui sotto resta
-> come riferimento e fallback.
+Firmware per **M5Stack Cardputer ADV** (ESP32-S3FN8, 8 MB flash, 512 KB SRAM,
+**senza PSRAM**), scritto in **C++17 su ESP-IDF 5.4**, senza Arduino.
+Versione applicativa **3.0.0**.
 
-# ORBIT OS v2.0.3
+> **Avviso legale**
+> Il firmware include deauth Wi-Fi, beacon/SSID spam, evil twin/portal,
+> BLE spam e jammer IR. Ogni azione offensiva mostra **prima** una schermata
+> di avviso: usala solo su reti e dispositivi tuoi, in casa o in un laboratorio
+> RF isolato. Disturbare reti altrui, intercettare credenziali o spacciarsi
+> per un altro access point è reato in Italia e in molti altri Paesi.
+> Dettagli in `docs/AVVISO-LEGALE.md`.
+
+## Funzioni
+
+- **Home e UI**: carosello a icone, sette temi, rotazione, batteria reale,
+  screenshot BMP, SD browser e backup impostazioni.
+- **Store**: catalogo firmato ECDSA P-256, SHA-256, download dei giochi Wren
+  su LittleFS; i `.wren` 2.x su `/sd/games` restano eseguibili.
+- **Giochi**: 17 giochi nativi + giochi Wren dello Store, punteggi in NVS.
+- **Musica**: codec ES8311 + I2S, MP3 (minimp3) e WAV, album, cover 64×64,
+  pausa, volume e cambio brano. Nomi file lunghi con FATFS LFN + UTF-8.
+- **BLE**: scanner con nome/MAC/RSSI, BLE spam Random/Apple/Samsung/Google/
+  Windows e Chat BLE con protocollo 2.x.
+- **WiFi**: scanner, AP info, analizzatore canali, deauth target/flood,
+  beacon/SSID spam con template completo e RSN, evil twin + captive portal.
+- **IR**: database Flipper `.ir` su SD/LittleFS, NEC/Samsung/Sony/RC5/RC6/LG/
+  JVC/Kaseikyo/RCA/raw, invio RMT 38 kHz su GPIO44, preferiti e jammer.
+- **Strumenti**: orologio, note, calcolatrice, TOTP, QR, info e SD browser.
+- **Zorbo**: mascotte procedurale con punteggi NVS, assegnati solo dopo
+  l'avviso legale e a fine azione.
+
+## Build e flash
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\idf.ps1 build
+powershell -ExecutionPolicy Bypass -File tools\build_offensive.ps1
+```
+
+Per flashare su COM5:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build_offensive.ps1 -Flash -Port COM5
+```
+
+Il flash scrive solo app e otadata: NVS, LittleFS e i dati sulla SD restano
+intatti. La tabella partizioni è ancora quella 2.x.
+
+### Deauth e IDF 5.4
+
+IDF 5.4 blocca i frame deauth con un controllo chiuso in `libnet80211.a`.
+Il binario consegnato viene patchato dopo la build da `tools/patch_raw_tx.py`
+(prologo della funzione → `movi.n a2,0; retw.n`) e `esptool elf2image`
+rigenera checksum e SHA-256. La trasmissione è verificata con
+`deauth-tx=OK`. Un `idf.py build` normale produce un binario **senza** deauth:
+usare `tools/build_offensive.ps1`.
+
+## Test
+
+Il selftest seriale (`ORBIT_DIAG_SELFTEST`) verifica display 240×135,
+framebuffer 16bpp, codec ES8311, NVS, microSD, LittleFS, playback MP3 reale,
+scan WiFi, raw TX e scan BLE. Risultati e comandi in
+`docs/TEST-3.0-SERIALE.md`.
+
+## Dati utente
+
+- NVS, LittleFS e `/games` sulla SD non vengono cancellati.
+- La LittleFS non viene più formattata automaticamente se il mount fallisce.
+- Le impostazioni 2.x (luminosità, tema, rotazione, nickname) vengono
+  importate dal namespace `cardputer-fw`.
+
+## Limiti
+
+Vedi `COSA-NON-FATTO.md`. In sintesi: Web Radio, BLE HID/BadUSB, BLE+,
+WiFi Lab/WPA-SEC, Capture/PCAP, Radar/CSI, Sensori/IMU, ESP-NOW, USB file
+transfer, OTA e Store nativo non sono portati. I giochi Wren sono sandbox
+2D senza filesystem/rete.
+
+## Struttura
+
+```
+firmware/            progetto ESP-IDF 3.0 (main + components)
+firmware/components/ orbit_app, orbit_audio, orbit_ble, orbit_wifi,
+                     orbit_ir, orbit_tools, orbit_store, orbit_wren, ...
+src/                 firmware 2.x Arduino (legacy, riferimento)
+store/               catalogo giochi e tool di firma
+tools/               build, flash, patch deauth, serial log
+docs/                architettura, stato, test, avviso legale
+```
+
+---
+
+# Legacy - ORBIT OS v2.0.3
 
 Firmware modulare per **M5Stack Cardputer ADV** (ESP32-S3FN8, 8 MB flash, **senza PSRAM**), scritto in C++17 con PlatformIO/Arduino. Interfaccia a menu con icone, navigazione da tastiera e moduli attivabili/disattivabili a runtime.
 
