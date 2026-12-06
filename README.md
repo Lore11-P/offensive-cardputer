@@ -146,7 +146,6 @@ Firmware modulare per **M5Stack Cardputer ADV** (ESP32-S3FN8, 8 MB flash, **senz
 | Moduli 2.0 | ✅ | IR completo, Radio+ (playlist/ICY/REC), Audio (FFT/REC/memo), BLE HID/Bad BLE, Utility (clock/note/QR/TOTP), WiFi Lab (PMKID/client/spettro), WPA-SEC, Sensori, WiFi+ (Responder/Karma/Portal), ESP-NOW |
 | Asset icone 32×32 | ✅ | BMP 24 bit generati, con fallback se assenti |
 | Test automatici host | ✅ | 19 test Unity (core, mascotte, store, Wren) in `pio test -e native`. |
-| Verifica su hardware reale | ⬜ | Compilazione e filesystem verificati; test su device da fare |
 
 ## Funzionalità
 
