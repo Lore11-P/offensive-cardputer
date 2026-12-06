@@ -306,6 +306,7 @@ bool startAdvertising(void) {
         rspLen = sizeof(rsp);
     }
     portEXIT_CRITICAL(&g_lock);
+    rsp[0] = static_cast<uint8_t>(rspLen - 1);
     rc = ble_gap_adv_rsp_set_data(rsp, rspLen);
     if (rc != 0) {
         ESP_LOGW(kTag, "scan rsp rc=%d", rc);  // primary AD still advertises us
@@ -374,6 +375,8 @@ int gattAccess(uint16_t conn_handle, uint16_t attr_handle,
                 ESP_LOGW(kTag, "write scartata: %u byte", static_cast<unsigned>(len));
                 return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
             }
+            ESP_LOGI(kTag, "write 0x%04x %u byte", conn_handle,
+                     static_cast<unsigned>(len));
             if (os_mbuf_copydata(ctxt->om, 0, len, g_rxBuf) != 0) {
                 return BLE_ATT_ERR_UNLIKELY;
             }
@@ -659,6 +662,10 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             }
             return 0;
         case BLE_GAP_EVENT_SUBSCRIBE:
+            ESP_LOGI(kTag, "subscribe 0x%04x attr=%u notify=%d",
+                     event->subscribe.conn_handle,
+                     static_cast<unsigned>(event->subscribe.attr_handle),
+                     event->subscribe.cur_notify != 0 ? 1 : 0);
             if (event->subscribe.attr_handle == g_chrValHandle) {
                 setPeerSubscribed(event->subscribe.conn_handle,
                                   event->subscribe.cur_notify != 0);
@@ -688,7 +695,7 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             return 0;
         }
         case BLE_GAP_EVENT_MTU:
-            ESP_LOGD(kTag, "mtu 0x%04x = %u", event->mtu.conn_handle,
+            ESP_LOGI(kTag, "mtu 0x%04x = %u", event->mtu.conn_handle,
                      static_cast<unsigned>(event->mtu.value));
             return 0;
         default:

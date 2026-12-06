@@ -24,3 +24,5 @@ include/secrets.h
 *.mp3
 __pycache__/
 *.pyc
+
+*.o

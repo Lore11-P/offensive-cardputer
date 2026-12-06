@@ -1,3 +1,5 @@
+> **Stato: design storico.** Implementazione e stato reale: `README.md` e `src/`. Dove qui si citano 220 byte o frame padded 256/512, vale il README: testo max **80 B**, ANNOUNCE **161 B**, MESSAGE **174 B**, non padded.
+
 # Controllo protocollo BitChat — `orbit_bitchat`
 
 Checklist di verifica per il canale pubblico `#bluetooth`. Ogni voce è verificabile

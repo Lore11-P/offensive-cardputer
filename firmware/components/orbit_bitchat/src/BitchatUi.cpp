@@ -145,6 +145,29 @@ size_t g_rxHead = 0;
 size_t g_rxTail = 0;
 portMUX_TYPE g_rxLock = portMUX_INITIALIZER_UNLOCKED;
 
+// Anti-replay: lo stesso frame può arrivare da due link o essere ritrasmesso.
+// (sender, timestamp) identifica un messaggio: il timestamp è in millisecondi.
+constexpr size_t kSeenMsgMax = 16;
+struct SeenMessage {
+    uint8_t sender[8];
+    uint64_t timestamp;
+};
+SeenMessage g_seen[kSeenMsgMax];
+size_t g_seenNext = 0;
+
+bool seenMessage(const Incoming& incoming) {
+    for (const SeenMessage& seen : g_seen) {
+        if (seen.timestamp == incoming.timestamp &&
+            std::memcmp(seen.sender, incoming.senderId, 8) == 0) {
+            return true;
+        }
+    }
+    g_seen[g_seenNext].timestamp = incoming.timestamp;
+    std::memcpy(g_seen[g_seenNext].sender, incoming.senderId, 8);
+    g_seenNext = (g_seenNext + 1) % kSeenMsgMax;
+    return false;
+}
+
 void onPacket(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0 || len > kRxMax) {
         return;
@@ -176,6 +199,12 @@ void drainIncoming() {
         if (!parseIncoming(packet.data, packet.len, &incoming)) {
             continue;
         }
+        // Un nostro pacchetto ritrasmesso da un relay non deve creare un peer
+        // fantasma né comparire come messaggio di un altro.
+        if (g_identityReady &&
+            std::memcmp(incoming.senderId, g_identity.peerId, 8) == 0) {
+            continue;
+        }
         if (incoming.isAnnounce) {
             portENTER_CRITICAL(&g_lock);
             rememberPeerLocked(incoming);
@@ -187,6 +216,9 @@ void drainIncoming() {
             continue;
         }
         if (!incoming.hasText || incoming.text[0] == '\0') {
+            continue;
+        }
+        if (seenMessage(incoming)) {
             continue;
         }
         char sender[kSenderMax];
@@ -343,6 +375,10 @@ bool sendText(const char* text) {
         setError("identita' non pronta");
         return false;
     }
+    if (!clockSynced()) {
+        setError("attendo clock dal peer");
+        return false;
+    }
     size_t len = 0;
     if (!buildMessage(g_identity, text, g_packet, sizeof(g_packet), &len)) {
         setError("MESSAGE: build fallita");
@@ -388,6 +424,13 @@ void runChat() {
     g_lastError[0] = '\0';
     g_dirty = true;
     std::memset(g_peers, 0, sizeof(g_peers));
+    std::memset(g_seen, 0, sizeof(g_seen));
+    g_seenNext = 0;
+    // Frame rimasti dalla sessione precedente non devono entrare in questa.
+    portENTER_CRITICAL(&g_rxLock);
+    g_rxHead = 0;
+    g_rxTail = 0;
+    portEXIT_CRITICAL(&g_rxLock);
 
     if (!identityEnsure(&g_identity)) {
         ui::message("BitChat",

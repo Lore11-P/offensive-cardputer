@@ -1,0 +1,12 @@
+TweetNaCl — public domain
+=========================
+
+TweetNaCl is a compact NaCl-compatible cryptographic library by
+Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange and
+Peter Schwabe.
+
+Upstream: https://tweetnacl.cr.yp.to/
+Paper:    "TweetNaCl: A crypto library in 100 tweets" (2014)
+
+The authors released the code into the public domain. This repository
+vendors tweetnacl.c and tweetnacl.h unmodified; no warranty is provided.

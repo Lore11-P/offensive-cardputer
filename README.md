@@ -466,6 +466,12 @@ Flipper-IRDB ed è rilasciato sotto **CC0 1.0**; l'attribuzione è riportata in
 `data/ir/SOURCES.txt`. Le librerie di terze parti mantengono le rispettive
 licenze.
 
+Il componente BitChat (`firmware/components/orbit_bitchat`) usa TweetNaCl
+(public domain, D. J. Bernstein et al.) e puff (Mark Adler, licenza zlib); i
+notice sono in `third_party/` del componente. Il protocollo è quello di
+[permissionlesstech/bitchat](https://github.com/permissionlesstech/bitchat)
+(iOS Unlicense, Android GPL-3.0).
+
 ## Crediti
 
 M5Stack M5Cardputer/M5Unified/M5GFX, h2zero NimBLE-Arduino, crankyoldgit IRremoteESP8266, ESPAsyncWebServer/AsyncTCP (esphome), bblanchon ArduinoJson, Espressif ESP-IDF/Arduino core. Funzioni e parti di codice WiFi adattate da [Bruce](https://github.com/pr3y/Bruce) (AGPL-3.0), in particolare beacon spam e frame 802.11. Database IR: Flipper-IRDB di Lucaslhm, licenza CC0 1.0; dettagli in `data/ir/SOURCES.txt`. Ispirazione per le funzioni IR (ricerca per nome, tasti rapidi, preferiti): [Ultimate-Remote di geo-tp](https://github.com/geo-tp/Ultimate-Remote), progetto separato per Cardputer; qui il codice è indipendente. Rispetta le rispettive licenze.

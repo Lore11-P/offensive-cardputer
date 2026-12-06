@@ -225,6 +225,7 @@ if (-not (Test-Path $proto)) {
                 Pass ("{0} vectors: firmware agrees with the official client" -f $index.Count)
             } else {
                 Note ("{0}/{1} vectors diverge, see WARN lines above" -f $diverged, $index.Count)
+                Note 'MESSAGE vectors run in a fresh process with no cached ANNOUNCE: REJECT is the designed policy; the announce->message path is covered by protocol_host selftest.'
             }
         }
     }

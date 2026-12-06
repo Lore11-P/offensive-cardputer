@@ -1,3 +1,5 @@
+> **Stato: design storico.** Log e dimensioni citati sotto sono indicativi; i log reali hanno prefisso `bitchat-ble:` e i frame sono ANNOUNCE 161 B / MESSAGE 174 B.
+
 # BitChat — piano di test hardware (Cardputer ADV + app ufficiale)
 
 Obiettivo: verificare la chat nel canale pubblico mesh (`#bluetooth`) tra

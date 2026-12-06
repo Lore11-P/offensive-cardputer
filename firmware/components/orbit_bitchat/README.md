@@ -3,20 +3,25 @@
 Port del protocollo **BitChat** (permissionlesstech/bitchat) su OrbitOS 3.0 /
 ESP-IDF 5.4 / NimBLE, per la Cardputer ADV.
 
-## Obiettivo
+Implementa il solo **canale pubblico `#bluetooth`**: ANNOUNCE firmati e
+MESSAGE broadcast in chiaro. Non include DM Noise XX, file/voice, Nostr,
+relay multi-hop né riassemblaggio dei frammenti.
 
-Compatibilità con l'app ufficiale BitChat iOS/Android sul canale pubblico
-`#bluetooth`:
+## Come funziona
 
-- advertising del service UUID BitChat e scan response con il peer ID;
-- GATT service/characteristic ufficiali, write/notify;
-- ANNOUNCE firmato Ed25519 con nickname, chiave Noise X25519 e chiave di firma;
-- MESSAGE broadcast in chiaro (UTF-8) firmato;
-- sincronizzazione dell'orologio dal primo pacchetto ricevuto, perché la
-  Cardputer non ha RTC e l'app rifiuta ANNOUNCE con skew > 10 minuti.
-
-Non incluso in questa prima versione: messaggi privati Noise XX, file/voice,
-Nostr, relay multi-hop, geohash.
+- Advertising del service UUID BitChat; scan response = service data `0x21`
+  + UUID + **8 byte di peer ID** (come l'app Android).
+- GATT server e client NimBLE: write dal telefono → callback, notify verso i
+  peer sottoscritti.
+- ANNOUNCE firmato Ed25519 con nickname, chiave Noise X25519 e chiave di firma.
+- MESSAGE broadcast firmato, testo UTF-8 fino a **80 byte** (frame 174 B, sotto
+  l'MTU iPhone ~185: nessuna frammentazione).
+- La Cardputer non ha RTC: il primo pacchetto verificato fornisce il clock
+  (`clockSynced()`), altrimenti l'ANNOUNCE è rimandato perché l'app scarta
+  timestamp con skew > 10 minuti.
+- Un MESSAGE è accettato solo da un peer con ANNOUNCE verificato in cache: la
+  firma è obbligatoria. Self-ID, dedup (sender+timestamp) e finestra di
+  freschezza ±10 minuti bloccano replay e doppioni da link multipli.
 
 ## UUID ufficiali
 
@@ -29,20 +34,62 @@ Nostr, relay multi-hop, geohash.
 ```
 version 1 | type 1 | ttl 1 | timestamp 8 BE | flags 1 | payloadLen 2 BE
 senderId 8 | recipientId 8 (se HAS_RECIPIENT) | payload | signature 64
-padding PKCS#7 a 256/512/1024/2048
 ```
 
-Tipi: `ANNOUNCE=0x01`, `MESSAGE=0x02`, `NOISE_HANDSHAKE=0x10`,
-`NOISE_ENCRYPTED=0x11`, `FRAGMENT=0x20`.
-
+Tipi: `ANNOUNCE=0x01`, `MESSAGE=0x02` (gli altri sono rifiutati).
 Flags: `HAS_RECIPIENT=0x01`, `HAS_SIGNATURE=0x02`, `IS_COMPRESSED=0x04`.
 
-La firma Ed25519 copre il pacchetto senza firma, con TTL=0 e padding
-applicato (`toBinaryDataForSigning` ufficiale).
+La firma Ed25519 copre il pacchetto **senza firma**, TTL=0, con padding
+PKCS#7 della preimage a 256/512/1024/2048. Sul filo BLE i frame ANNOUNCE e
+MESSAGE sono **non padded**: 161 B e 174 B.
+
+I payload in ingresso con `IS_COMPRESSED` sono `[u16 BE dimensione originale]
+[raw DEFLATE]` e vengono espansi con `puff` (limite 2048 B decompressi). In
+uscita non comprimiamo.
 
 ## File
 
-- `BitchatProtocol.*` — identità, packet, TLV, firma, clock.
-- `BitchatTransport.*` — NimBLE GATT server/client, adv/scan.
-- `BitchatUi.cpp` — menu/chat sulla Cardputer.
-- `third_party/tweetnacl.*` — Ed25519/X25519/SHA-256 (public domain).
+- `src/BitchatProtocol.cpp` — identità, packet, TLV, firma, clock, puff.
+- `src/BitchatBle.cpp` — NimBLE: GATT server/client, adv/scan, MTU, CCCD.
+- `src/BitchatUi.cpp` — menu/chat, coda RX, limite 80, self-ID e dedup.
+- `include/orbit_bitchat/` — API pubblica (`BitchatProtocol.h`,
+  `BitchatTransport.h`, `Bitchat.h`).
+- `tests/` — suite host (nessun hardware) e `HARDWARE_TEST.md`.
+
+## Build e test
+
+Il componente è incluso da `orbit_app` (menu Bluetooth → BitChat). Build
+normale dalla root del firmware:
+
+```
+tools/idf.ps1 build
+```
+
+Test host, senza ESP32:
+
+```
+cd firmware/components/orbit_bitchat/tests
+powershell -ExecutionPolicy Bypass -File run_host_test.ps1
+```
+
+## Limiti noti
+
+- Solo canale pubblico: niente DM, file, voce, Nostr.
+- iPhone: un MESSAGE oltre il suo MTU viene frammentato (`0x20`) dall'app e da
+  noi scartato. Con 80 byte di testo non succede; testi più lunghi sì.
+- Nessun riassemblaggio frammenti, nessun relay multi-hop.
+- La cache GATT del telefono va pulita (BT off/on o "dimentica dispositivo")
+  dopo un cambio di service: altrimenti l'app può connettersi e chiudere.
+- Clock: sincronizzato una volta per sessione da un peer verificato; un peer
+  con orologio errato può falsarlo. Riavviare la chat per risincronizzare.
+
+## Licenza
+
+- Il firmware è **AGPL-3.0** (vedi `LICENSE` nella root).
+- `third_party/tweetnacl.*` — TweetNaCl, **public domain** (D. J. Bernstein
+  et al., https://tweetnacl.cr.yp.to/), dettagli in
+  `third_party/TWEETNACL-LICENSE.txt`.
+- `third_party/puff.*` — Mark Adler, licenza **zlib** (notice nel file).
+- Protocollo e comportamento di riferimento: permissionlesstech/bitchat
+  (iOS Unlicense, Android GPL-3.0). Il codice di questo componente vive nel
+  repository AGPL-3.0; nessun binario o asset delle app è incluso.

@@ -398,12 +398,18 @@ bool buildSignedPacket(uint8_t type, const Identity& identity, const uint8_t* re
         return false;
     }
 
+    // Senza RTC il clock è uptime (1970): un pacchetto così viene scartato
+    // dagli altri per freshness, quindi meglio non costruirlo affatto.
+    const uint64_t timestamp = nowMs();
+    if (timestamp < kMinTimestampMs || timestamp > kMaxTimestampMs) {
+        return false;
+    }
+
     uint8_t signature[kSignatureSize];
     uint8_t* preimage = static_cast<uint8_t*>(std::malloc(preimageLen));
     if (preimage == nullptr) {
         return false;
     }
-    const uint64_t timestamp = nowMs();
     const uint8_t wireFlags =
         static_cast<uint8_t>(recipient != nullptr ? kFlagHasRecipient : 0);
     size_t written = writePrefix(preimage, type, 0, timestamp, wireFlags, identity.peerId,
@@ -783,9 +789,13 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
         ESP_LOGW(kTag, "invalid message signature");
         return false;
     }
-    {
-        syncClockFromPeer(packet.timestamp);
+    // Freshness: un MESSAGE firmato ma vecchio è una replay.
+    const uint64_t now = nowMs();
+    if (packet.timestamp > now + kMaxAnnounceSkewMs ||
+        packet.timestamp + kMaxAnnounceSkewMs < now) {
+        return false;
     }
+    syncClockFromPeer(packet.timestamp);
 
     std::memcpy(out->senderId, packet.sender, kPeerIdSize);
     out->type = packet.type;

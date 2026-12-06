@@ -1,3 +1,5 @@
+> **Stato: design storico.** Implementazione e stato reale: `README.md` e `src/`. Il merge descritto qui è già avvenuto; le voci ancora `[ ]` non sono lo stato attuale.
+
 # MERGE_CHECKLIST — orbit_bitchat
 
 Piano di coesione e merge del componente BitChat. **Sola lettura**: questo ruolo
