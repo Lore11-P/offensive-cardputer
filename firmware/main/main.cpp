@@ -8,6 +8,7 @@
 #include "Home.h"
 #include "Navigation.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "nvs_flash.h"
 #include "orbit_debug/Console.h"
 #include "orbit_hal/display.h"
@@ -33,11 +34,12 @@ void orbitSelfTest();
 #include <cstring>
 
 #include "esp_timer.h"
+#include "orbit_bitchat/BitchatImage.h"
 #include "orbit_bitchat/BitchatProtocol.h"
 #include "orbit_bitchat/BitchatTransport.h"
 
 namespace {
-constexpr size_t kDiagSlots = 4;
+constexpr size_t kDiagSlots = 8;
 constexpr size_t kDiagMax = 600;
 struct DiagFrame {
     uint16_t len;
@@ -79,6 +81,9 @@ static void bitchatDiag() {
              identity.peerId[0], identity.peerId[1], identity.peerId[2], identity.peerId[3],
              identity.peerId[4], identity.peerId[5], identity.peerId[6], identity.peerId[7],
              identity.nickname);
+    ESP_LOGI(TAG, "BITCHAT heap free=%u largest=%u",
+             static_cast<unsigned>(esp_get_free_heap_size()),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
 
     uint8_t packet[512];
     bool sentAnnounce = false;
@@ -94,7 +99,14 @@ static void bitchatDiag() {
             ESP_LOGI(TAG, "BITCHAT rx %u byte", static_cast<unsigned>(frame.len));
             orbit_bitchat::Incoming in;
             if (!orbit_bitchat::parseIncoming(frame.data, frame.len, &in)) {
-                ESP_LOGW(TAG, "BITCHAT parse reject");
+                ESP_LOGW(TAG,
+                         "BITCHAT parse reject v=%u type=%02x ttl=%u flags=%02x len=%u",
+                         frame.data[0], frame.data[1], frame.data[2], frame.data[11],
+                         static_cast<unsigned>((frame.data[12] << 8) | frame.data[13]));
+                continue;
+            }
+            if (in.isFragment) {
+                orbit_bitchat::imageAcceptFragment(in);
                 continue;
             }
             if (in.isAnnounce) {
@@ -106,6 +118,13 @@ static void bitchatDiag() {
             } else {
                 ESP_LOGI(TAG, "BITCHAT message from=%02x%02x text=\"%s\"", in.senderId[0],
                          in.senderId[1], in.text);
+            }
+        }
+
+        if (orbit_bitchat::imageReady()) {
+            ESP_LOGI(TAG, "BITCHAT image decoding");
+            if (!orbit_bitchat::imageShow()) {
+                ESP_LOGW(TAG, "BITCHAT image failed");
             }
         }
 
@@ -137,9 +156,10 @@ static void bitchatDiag() {
                      orbit_bitchat::transportPeerCount(),
                      orbit_bitchat::transportHasSubscriber() ? 1 : 0, synced ? 1 : 0);
         }
-        delay(100);
+        delay(10);
     }
     orbit_bitchat::transportStop();
+    orbit_bitchat::imageReset();
     ESP_LOGI(TAG, "BITCHAT diag end");
 }
 #endif

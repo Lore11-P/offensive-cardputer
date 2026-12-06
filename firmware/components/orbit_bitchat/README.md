@@ -24,6 +24,15 @@ relay multi-hop né riassemblaggio dei frammenti.
 - ANNOUNCE firmato Ed25519 con nickname, chiave Noise X25519 e chiave di firma.
 - MESSAGE broadcast firmato, testo UTF-8 fino a **80 byte** (frame 174 B, sotto
   l'MTU iPhone ~185: nessuna frammentazione).
+- **Immagini** dal canale pubblico: l'app manda un `fileTransfer` (0x22) in
+  chiaro, frammentato (0x20). Il firmware riassembla fino a 96 KB, accetta
+  pacchetti **v1 e v2** e DEFLATE raw (app ufficiale) o zlib (witchat), poi
+  mostra il JPEG a schermo intero (JPEGDEC). Le immagini dell'app sono già
+  ridotte a 448 px / ~45 KB.
+- Per far spazio al buffer immagine su heap (dopo il BT restano ~12 KB), il
+  framebuffer 16bpp viene rilasciato all'arrivo del primo frammento e
+  ricreato dopo la visione: durante il trasferimento il disegno va diretto al
+  display. Una immagine alla volta.
 - La Cardputer non ha RTC: il primo pacchetto verificato fornisce il clock
   (`clockSynced()`), altrimenti l'ANNOUNCE è rimandato perché l'app scarta
   timestamp con skew > 10 minuti.
@@ -100,6 +109,8 @@ powershell -ExecutionPolicy Bypass -File run_host_test.ps1
   et al., https://tweetnacl.cr.yp.to/), dettagli in
   `third_party/TWEETNACL-LICENSE.txt`.
 - `third_party/puff.*` — Mark Adler, licenza **zlib** (notice nel file).
+- `third_party/JPEGDEC.*` + `jpeg.inl` — Larry Bank / BitBank Software,
+  **Apache-2.0**, notice in `third_party/JPEGDEC-LICENSE.txt`.
 - Protocollo e comportamento di riferimento: permissionlesstech/bitchat
   (iOS Unlicense, Android GPL-3.0). Il codice di questo componente vive nel
   repository AGPL-3.0; nessun binario o asset delle app è incluso.

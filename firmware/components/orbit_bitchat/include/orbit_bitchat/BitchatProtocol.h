@@ -14,10 +14,18 @@
 // broadcast messages. Private Noise sessions are intentionally not included.
 namespace orbit_bitchat {
 
-constexpr size_t kMaxPacket = 2048;
+constexpr size_t kMaxPacket = 96 * 1024;  // file packets are ~45 KB
 // 80 bytes keeps MESSAGE at 174 B: under the ~185 B iPhone BLE MTU, so a
 // message stays a single frame without entering the fragment path.
 constexpr size_t kMaxText = 80;
+// Public image transfer: the official app downsamples to 448 px / ~45 KB.
+// Larger payloads are dropped instead of exhausting the heap.
+constexpr size_t kMaxFileBytes = 96 * 1024;
+constexpr size_t kMaxFragments = 1024;
+constexpr uint8_t kTypeAnnounce = 0x01;
+constexpr uint8_t kTypeMessage = 0x02;
+constexpr uint8_t kTypeFragment = 0x20;
+constexpr uint8_t kTypeFile = 0x22;
 constexpr uint8_t kBroadcastId[8] = {0xFF, 0xFF, 0xFF, 0xFF,
                                      0xFF, 0xFF, 0xFF, 0xFF};
 
@@ -39,6 +47,27 @@ struct Incoming {
     bool isAnnounce = false;
     bool hasText = false;
     uint64_t timestamp = 0;
+
+    // FRAGMENT (0x20): one slice of a larger packet. Public fragments are
+    // unsigned; the reassembled inner packet is signed and verified.
+    bool isFragment = false;
+    uint8_t fragmentId[8] = {};
+    uint16_t fragmentIndex = 0;
+    uint16_t fragmentTotal = 0;
+    uint8_t fragmentType = 0;
+    uint16_t fragmentLen = 0;
+    uint8_t fragmentData[512] = {};
+
+    // FILE (0x22): broadcast attachment. `fileData` points into the buffer
+    // passed to parseIncoming and stays valid until that buffer is reused.
+    bool isFile = false;
+    const uint8_t* fileData = nullptr;
+    uint32_t fileLen = 0;
+    // When the file payload was compressed, `fileData` points into this
+    // heap buffer; the caller must std::free() it after use.
+    uint8_t* ownedPayload = nullptr;
+    char mime[32] = {};
+    char fileName[40] = {};
 };
 
 // Loads or creates the identity in NVS namespace "orbit-bitchat".

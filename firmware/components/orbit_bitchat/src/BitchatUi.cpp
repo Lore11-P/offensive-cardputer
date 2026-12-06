@@ -11,6 +11,7 @@
 #include "Navigation.h"
 #include "Ui.h"
 #include "freertos/FreeRTOS.h"
+#include "orbit_bitchat/BitchatImage.h"
 #include "orbit_bitchat/BitchatProtocol.h"
 #include "orbit_bitchat/BitchatTransport.h"
 #include "orbit_compat.h"
@@ -134,7 +135,7 @@ void senderForLocked(const Incoming& incoming, char* out, size_t cap) {
 
 // Callback del trasporto (task NimBLE): copia solo i byte e torna. Crypto e
 // DEFLATE (stack pesante) girano nel task UI, non nello host NimBLE da 4 KB.
-constexpr size_t kRxSlots = 3;
+constexpr size_t kRxSlots = 8;
 constexpr size_t kRxMax = 600;  // announce 161 / message 174 / app compressed <=512
 struct RawPacket {
     uint16_t len;
@@ -203,6 +204,10 @@ void drainIncoming() {
         // fantasma né comparire come messaggio di un altro.
         if (g_identityReady &&
             std::memcmp(incoming.senderId, g_identity.peerId, 8) == 0) {
+            continue;
+        }
+        if (incoming.isFragment) {
+            imageAcceptFragment(incoming);
             continue;
         }
         if (incoming.isAnnounce) {
@@ -426,6 +431,7 @@ void runChat() {
     std::memset(g_peers, 0, sizeof(g_peers));
     std::memset(g_seen, 0, sizeof(g_seen));
     g_seenNext = 0;
+    imageReset();
     // Frame rimasti dalla sessione precedente non devono entrare in questa.
     portENTER_CRITICAL(&g_rxLock);
     g_rxHead = 0;
@@ -459,6 +465,12 @@ void runChat() {
         const navigation::EventData event = navigation::poll();
         const uint32_t now = millis();
         drainIncoming();
+        if (imageReady()) {
+            if (!imageShow()) {
+                setError("immagine non valida");
+            }
+            g_dirty = true;
+        }
         maybeAnnounce(now);
 
         if (event.type == navigation::Event::Select) {
@@ -481,6 +493,7 @@ void runChat() {
     }
 
     g_identityReady = false;
+    imageReset();
     transportStop();
     navigation::waitRelease();
 }

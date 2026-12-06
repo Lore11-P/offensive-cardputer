@@ -320,6 +320,40 @@ static int cmdSelftest() {
     check(!parseIncoming(badCompressed.data(), badCompressed.size(), &msg),
           "compressed message with wrong original size is rejected");
 
+    // FRAGMENT (0x20): unsigned transport slice. The reassembled inner packet
+    // is what carries the signature; the slice header must round-trip.
+    {
+        const uint8_t fragPayload = 13 + 5;
+        std::vector<uint8_t> frag(14 + 8 + fragPayload, 0);
+        frag[0] = 1;
+        frag[1] = 0x20;
+        frag[2] = 7;
+        const uint64_t ts = nowMs();
+        for (int i = 0; i < 8; ++i) {
+            frag[3 + i] = static_cast<uint8_t>(ts >> (56 - i * 8));
+        }
+        frag[11] = 0;
+        frag[12] = 0;
+        frag[13] = fragPayload;
+        std::memcpy(frag.data() + 14, id.peerId, 8);
+        uint8_t* p = frag.data() + 22;
+        for (int i = 0; i < 8; ++i) {
+            p[i] = static_cast<uint8_t>(0xA0 + i);
+        }
+        p[8] = 0;
+        p[9] = 0;
+        p[10] = 0;
+        p[11] = 1;
+        p[12] = 0x22;
+        std::memcpy(p + 13, "hello", 5);
+        Incoming fragIn;
+        check(parseIncoming(frag.data(), frag.size(), &fragIn), "fragment parses");
+        check(fragIn.isFragment && fragIn.fragmentTotal == 1 &&
+                  fragIn.fragmentIndex == 0 && fragIn.fragmentLen == 5,
+              "fragment header fields");
+        check(std::memcmp(fragIn.fragmentData, "hello", 5) == 0, "fragment data");
+    }
+
     // Corrupted signature: flip a signature byte (last 64 bytes, no padding).
     std::vector<uint8_t> tampered(announce, announce + announceLen);
     const size_t sigOffset = 14 + 8 + ((announce[11] & 0x01) ? 8 : 0) +

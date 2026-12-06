@@ -1,0 +1,10 @@
+JPEGDEC — Apache License 2.0
+============================
+
+JPEGDEC is a baseline JPEG decoder by Larry Bank (BitBank Software, Inc.).
+Copyright 2020 BitBank Software, Inc.
+
+Upstream: https://github.com/bitbank2/JPEGDEC
+License:  Apache License 2.0 (see the header of JPEGDEC.cpp / JPEGDEC.h)
+
+Vendored files: JPEGDEC.cpp, JPEGDEC.h, jpeg.inl. No modifications.

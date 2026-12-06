@@ -32,8 +32,6 @@ constexpr char kKeySign[] = "signPriv";
 constexpr char kKeyNickname[] = "nickname";
 
 constexpr uint8_t kVersion = 1;
-constexpr uint8_t kTypeAnnounce = 0x01;
-constexpr uint8_t kTypeMessage = 0x02;
 constexpr uint8_t kFlagHasRecipient = 0x01;
 constexpr uint8_t kFlagHasSignature = 0x02;
 constexpr uint8_t kFlagIsCompressed = 0x04;
@@ -45,7 +43,7 @@ constexpr size_t kPublicKeySize = 32;
 constexpr size_t kSignatureSize = 64;
 constexpr size_t kMaxPeers = 16;
 constexpr size_t kMaxNickname = 15;
-constexpr size_t kMaxDecompressed = 2048;
+constexpr size_t kMaxDecompressed = 65535;  // file TLVs are ~45 KB
 
 // BitChat rejects live packets whose clock differs by more than ten minutes.
 constexpr uint64_t kMinTimestampMs = 1704067200000ULL;  // 2024-01-01T00:00:00Z
@@ -53,6 +51,8 @@ constexpr uint64_t kMaxTimestampMs = 4102444800000ULL;  // 2100-01-01T00:00:00Z
 constexpr uint64_t kMaxAnnounceSkewMs = 10ULL * 60ULL * 1000ULL;
 
 struct PacketView {
+    uint8_t version;
+    size_t headerSize;  // 14 for v1, 16 for v2 (4-byte payload length)
     uint8_t type;
     uint8_t ttl;
     uint8_t flags;
@@ -88,6 +88,11 @@ bool g_clockFromPeer;
 
 uint16_t readBe16(const uint8_t* p) {
     return static_cast<uint16_t>((static_cast<uint16_t>(p[0]) << 8) | p[1]);
+}
+
+uint32_t readBe32(const uint8_t* p) {
+    return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) |
+           (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
 }
 
 uint64_t readBe64(const uint8_t* p) {
@@ -279,11 +284,13 @@ bool parseAnnouncement(const uint8_t* payload, size_t len, AnnounceKeys* out) {
 
 // Wire payload when IS_COMPRESSED is set: u16 original size BE, then a raw
 // DEFLATE stream (RFC 1951, no zlib header), as both official clients emit.
-bool decompressPayload(const uint8_t* payload, size_t len, uint8_t** out, size_t* outLen) {
-    if (len < 2) {
+bool decompressPayload(const uint8_t* payload, size_t len, size_t sizeFieldBytes,
+                       uint8_t** out, size_t* outLen) {
+    if (len < sizeFieldBytes) {
         return false;
     }
-    const size_t originalLen = readBe16(payload);
+    const uint32_t originalLen =
+        sizeFieldBytes == 4 ? readBe32(payload) : readBe16(payload);
     if (originalLen == 0 || originalLen > kMaxDecompressed) {
         return false;
     }
@@ -293,10 +300,28 @@ bool decompressPayload(const uint8_t* payload, size_t len, uint8_t** out, size_t
     if (buffer == nullptr) {
         return false;
     }
+    // The official clients use raw DEFLATE; witchat wraps it in a zlib header
+    // (78 01/5e/9c/da) with a 4-byte Adler-32 tail. Accept both.
+    size_t streamOffset = sizeFieldBytes;
+    size_t streamLen = len - sizeFieldBytes;
+    bool zlibWrapped = false;
+    if (streamLen >= 6 && (payload[sizeFieldBytes] & 0x0F) == 8 &&
+        ((static_cast<unsigned>(payload[sizeFieldBytes]) << 8) |
+         payload[sizeFieldBytes + 1]) %
+                31 ==
+            0) {
+        zlibWrapped = true;
+        streamOffset = sizeFieldBytes + 2;
+        streamLen = len - sizeFieldBytes - 2;  // deflate + Adler-32
+    }
     unsigned long destLen = originalLen + 1;
-    unsigned long srcLen = len - 2;
-    const int rc = puff(buffer, &destLen, payload + 2, &srcLen);
-    if (rc != 0 || destLen != originalLen || srcLen != len - 2) {
+    unsigned long srcLen = streamLen;
+    const int rc = puff(buffer, &destLen, payload + streamOffset, &srcLen);
+    const bool consumed = zlibWrapped ? (srcLen + 4 == streamLen) : (srcLen == streamLen);
+    if (rc != 0 || destLen != originalLen || !consumed) {
+        ESP_LOGW(kTag, "puff rc=%d zlib=%d out=%lu/%lu in=%lu/%lu", rc, zlibWrapped ? 1 : 0,
+                 destLen, static_cast<unsigned long>(originalLen), srcLen,
+                 static_cast<unsigned long>(streamLen));
         std::free(buffer);
         return false;
     }
@@ -309,9 +334,16 @@ bool parseHeader(const uint8_t* data, size_t len, PacketView* packet) {
     if (len < kHeaderSize + kPeerIdSize || len > kMaxPacket) {
         return false;
     }
-    if (data[0] != kVersion) {
+    const uint8_t version = data[0];
+    if (version != 1 && version != 2) {
         return false;
     }
+    const size_t headerSize = version == 1 ? kHeaderSize : kHeaderSize + 2;
+    if (len < headerSize + kPeerIdSize) {
+        return false;
+    }
+    packet->version = version;
+    packet->headerSize = headerSize;
     packet->type = data[1];
     packet->ttl = data[2];
     if (packet->ttl > kMessageTtl) {
@@ -319,12 +351,17 @@ bool parseHeader(const uint8_t* data, size_t len, PacketView* packet) {
     }
     packet->timestamp = readBe64(data + 3);
     packet->flags = data[11];
-    const size_t payloadLen = readBe16(data + 12);
-    if ((packet->flags & kFlagIsCompressed) != 0 && payloadLen < 2) {
-        return false;  // [u16 original size][deflate]
+    const size_t payloadLen =
+        version == 1 ? readBe16(data + 12) : readBe32(data + 12);
+    if (payloadLen > kMaxPacket) {
+        return false;
+    }
+    if ((packet->flags & kFlagIsCompressed) != 0 &&
+        payloadLen < (version == 1 ? 2u : 4u)) {
+        return false;  // [u16/u32 original size][deflate]
     }
 
-    size_t pos = kHeaderSize;
+    size_t pos = headerSize;
     packet->sender = data + pos;
     pos += kPeerIdSize;
     packet->recipient = nullptr;
@@ -350,7 +387,8 @@ bool parseHeader(const uint8_t* data, size_t len, PacketView* packet) {
         pos += kSignatureSize;
     }
     // Anything after `pos` is PKCS#7 padding; the header lengths are authoritative.
-    return packet->type == kTypeAnnounce || packet->type == kTypeMessage;
+    return packet->type == kTypeAnnounce || packet->type == kTypeMessage ||
+           packet->type == kTypeFragment || packet->type == kTypeFile;
 }
 
 uint8_t signingFlags(uint8_t wireFlags) {
@@ -363,11 +401,25 @@ bool verifyPacket(const PacketView& packet, const uint8_t publicKey[32]) {
     }
     const uint8_t flags = signingFlags(packet.flags);
     const bool hasRecipient = (flags & kFlagHasRecipient) != 0;
-    const size_t unsignedLen = kHeaderSize + kPeerIdSize +
+    const size_t unsignedLen = packet.headerSize + kPeerIdSize +
                                (hasRecipient ? kPeerIdSize : 0) + packet.payloadLen;
     const size_t preimageLen = paddedFrameSize(unsignedLen);
     if (preimageLen > kMaxPacket) {
         return false;
+    }
+    // Large frames (>2048) are unpadded: the wire frame minus the signature is
+    // already the preimage. Verify in place (TTL=0, signature bit clear) to
+    // avoid a second 45 KB allocation on a heap this tight.
+    if (preimageLen == unsignedLen) {
+        uint8_t* header = const_cast<uint8_t*>(packet.sender) - packet.headerSize;
+        const uint8_t savedTtl = header[2];
+        const uint8_t savedFlags = header[11];
+        header[2] = 0;
+        header[11] = signingFlags(savedFlags);
+        const bool ok = verifyDetached(header, unsignedLen, packet.signature, publicKey);
+        header[2] = savedTtl;
+        header[11] = savedFlags;
+        return ok;
     }
     uint8_t* preimage = static_cast<uint8_t*>(std::malloc(preimageLen));
     if (preimage == nullptr) {
@@ -702,6 +754,66 @@ bool buildMessage(const Identity& identity, const char* text, uint8_t* out, size
                              reinterpret_cast<const uint8_t*>(text), len, out, cap, outLen);
 }
 
+bool parseFilePacket(const uint8_t* payload, size_t len, Incoming* out) {
+    size_t pos = 0;
+    const uint8_t* content = nullptr;
+    size_t contentLen = 0;
+    while (pos < len) {
+        const uint8_t type = payload[pos++];
+        size_t valueLen = 0;
+        if (type == 0x04) {
+            if (len - pos < 4) {
+                return false;
+            }
+            const uint32_t declared = readBe32(payload + pos);
+            pos += 4;
+            if (declared > len - pos) {
+                // Legacy 2-byte CONTENT length.
+                pos -= 4;
+                if (len - pos < 2) {
+                    return false;
+                }
+                valueLen = readBe16(payload + pos);
+                pos += 2;
+            } else {
+                valueLen = declared;
+            }
+        } else {
+            if (len - pos < 2) {
+                return false;
+            }
+            valueLen = readBe16(payload + pos);
+            pos += 2;
+        }
+        if (valueLen > len - pos) {
+            return false;
+        }
+        switch (type) {
+            case 0x01:
+                copyDisplayText(out->fileName, sizeof(out->fileName), payload + pos, valueLen);
+                break;
+            case 0x02:
+                break;  // fileSize: the content length is authoritative
+            case 0x03:
+                copyDisplayText(out->mime, sizeof(out->mime), payload + pos, valueLen);
+                break;
+            case 0x04:
+                content = payload + pos;
+                contentLen = valueLen;
+                break;
+            default:
+                break;
+        }
+        pos += valueLen;
+    }
+    if (content == nullptr || contentLen == 0 || contentLen > kMaxFileBytes) {
+        return false;
+    }
+    out->fileData = content;
+    out->fileLen = static_cast<uint32_t>(contentLen);
+    return true;
+}
+
 bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     if (data == nullptr || out == nullptr) {
         return false;
@@ -726,7 +838,8 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     uint8_t* decompressed = nullptr;
     size_t decompressedLen = 0;
     if ((packet.flags & kFlagIsCompressed) != 0 &&
-        !decompressPayload(packet.payload, packet.payloadLen, &decompressed, &decompressedLen)) {
+        !decompressPayload(packet.payload, packet.payloadLen,
+                           packet.version == 2 ? 4 : 2, &decompressed, &decompressedLen)) {
         return false;
     }
     struct FreeOnExit {
@@ -735,6 +848,40 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     } freeOnExit{decompressed};
     const uint8_t* payload = decompressed != nullptr ? decompressed : packet.payload;
     const size_t payloadLen = decompressed != nullptr ? decompressedLen : packet.payloadLen;
+
+    // FRAGMENT (0x20): transport slice of a larger packet. The slice itself may
+    // be compressed (the app compresses payloads >= 100 B); public fragments
+    // are unsigned, the reassembled inner packet carries the signature.
+    if (packet.type == kTypeFragment) {
+        constexpr size_t kFragmentHeader = 13;
+        if (payloadLen < kFragmentHeader + 1) {
+            return false;
+        }
+        const uint16_t index = readBe16(payload + 8);
+        const uint16_t total = readBe16(payload + 10);
+        const size_t fragLen = payloadLen - kFragmentHeader;
+        if (total == 0 || total > kMaxFragments || index >= total ||
+            fragLen > sizeof(out->fragmentData)) {
+            return false;
+        }
+        if (packet.signature != nullptr) {
+            const CachedPeer signer = lookupPeer(packet.sender);
+            if (!signer.found || !verifyPacket(packet, signer.signPub)) {
+                return false;
+            }
+        }
+        std::memcpy(out->fragmentId, payload, 8);
+        out->fragmentIndex = index;
+        out->fragmentTotal = total;
+        out->fragmentType = payload[12];
+        out->fragmentLen = static_cast<uint16_t>(fragLen);
+        std::memcpy(out->fragmentData, payload + kFragmentHeader, fragLen);
+        std::memcpy(out->senderId, packet.sender, kPeerIdSize);
+        out->type = packet.type;
+        out->timestamp = packet.timestamp;
+        out->isFragment = true;
+        return true;
+    }
 
     if (packet.type == kTypeAnnounce) {
         if (!clockSynced()) {
@@ -783,6 +930,8 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     // firma presente. Evita spoofing del sender ID sul canale pubblico.
     const CachedPeer cached = lookupPeer(packet.sender);
     if (!cached.found || packet.signature == nullptr) {
+        ESP_LOGW(kTag, "packet from unknown peer (type=%02x cached=%d sig=%d)",
+                 packet.type, cached.found ? 1 : 0, packet.signature != nullptr ? 1 : 0);
         return false;
     }
     if (!verifyPacket(packet, cached.signPub)) {
@@ -803,6 +952,18 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     if (cached.found) {
         std::memcpy(out->senderNoisePub, cached.noisePub, kPublicKeySize);
         std::memcpy(out->nickname, cached.nickname, sizeof(out->nickname));
+    }
+    if (packet.type == kTypeFile) {
+        if (!parseFilePacket(payload, payloadLen, out)) {
+            ESP_LOGW(kTag, "invalid file packet");
+            return false;
+        }
+        out->isFile = true;
+        if (decompressed != nullptr) {
+            out->ownedPayload = decompressed;
+            freeOnExit.p = nullptr;  // ownership moves to the caller
+        }
+        return true;
     }
     out->hasText = copyDisplayText(out->text, sizeof(out->text), payload, payloadLen) > 0;
     return true;

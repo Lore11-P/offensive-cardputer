@@ -641,9 +641,9 @@ void handleConnect(const struct ble_gap_event* event) {
         // Scan was cancelled before the outgoing connect: resume it.
         requestRestart(false, true);
     } else {
-        // Do NOT restart advertising/scan here: the controller keeps advertising
-        // while connected, and restarting from the timer task right after the
-        // link comes up makes Windows drop it (reason 531) before any ATT.
+        // Serving a peer keeps the GATT database busy; advertising stays active
+        // for the remaining slots (no restart needed).
+        requestRestart(true, false);
     }
 }
 
