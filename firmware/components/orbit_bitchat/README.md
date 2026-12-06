@@ -11,6 +11,14 @@ relay multi-hop né riassemblaggio dei frammenti.
 
 - Advertising del service UUID BitChat; scan response = service data `0x21`
   + UUID + **8 byte di peer ID** (come l'app Android).
+- L'indirizzo BLE è **random static, stabile, derivato dal peer ID** (non il
+  MAC pubblico). Serve: iOS/Android cacheano il database GATT per indirizzo e,
+  dopo un cambio di firmware, continuano a usare la tabella vecchia (connect →
+  discovery dalla cache → service assente → disconnect 0x13). Con un indirizzo
+  nuovo il telefono rifà la discovery. Cambiare peer ID cambia l'indirizzo.
+- Il ruolo **central è disabilitato**: la Cardputer non scansiona e non apre
+  link; è il telefono a connettersi. Basta per l'interop con l'app; due
+  Cardputer tra loro non si collegano da sole (`kEnableCentralRole`).
 - GATT server e client NimBLE: write dal telefono → callback, notify verso i
   peer sottoscritti.
 - ANNOUNCE firmato Ed25519 con nickname, chiave Noise X25519 e chiave di firma.
@@ -80,6 +88,8 @@ powershell -ExecutionPolicy Bypass -File run_host_test.ps1
 - Nessun riassemblaggio frammenti, nessun relay multi-hop.
 - La cache GATT del telefono va pulita (BT off/on o "dimentica dispositivo")
   dopo un cambio di service: altrimenti l'app può connettersi e chiudere.
+  Con l'indirizzo random-static del firmware questo non serve più; se il peer
+  ID viene rigenerato, anche l'indirizzo cambia e la cache decade.
 - Clock: sincronizzato una volta per sessione da un peer verificato; un peer
   con orologio errato può falsarlo. Riavviare la chat per risincronizzare.
 

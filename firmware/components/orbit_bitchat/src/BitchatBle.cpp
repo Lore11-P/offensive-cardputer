@@ -48,6 +48,9 @@ constexpr uint16_t kAdvItvlMax = 0x60;  // 60 ms
 constexpr uint16_t kScanItvl = 0x60;    // 60 ms
 constexpr uint16_t kScanWindow = 0x30;  // 30 ms, 50% duty
 constexpr uint32_t kRestartDelayMs = 30;
+// Diagnosi: con scan attivo il central non completa il link (timeout ~500 ms).
+// Il ruolo central è opzionale: il telefono si connette comunque a noi.
+constexpr bool kEnableCentralRole = false;
 
 struct Peer {
     uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
@@ -327,6 +330,9 @@ bool startAdvertising(void) {
 }
 
 void startScan(void) {
+    if (!kEnableCentralRole) {
+        return;
+    }
     if (!g_running || !g_synced || g_connecting) {
         return;
     }
@@ -616,20 +622,29 @@ void handleConnect(const struct ble_gap_event* event) {
         return;
     }
 
-    ESP_LOGI(kTag, "connesso 0x%04x (%s)", connHandle,
-             central ? "centrale" : "periferica");
+    ESP_LOGI(kTag,
+             "connesso 0x%04x (%s) id=%02x:%02x:%02x:%02x:%02x:%02x ota=%02x:%02x:%02x:%02x:%02x:%02x itvl=%u lat=%u timeout=%u",
+             connHandle, central ? "centrale" : "periferica",
+             desc.peer_id_addr.val[5], desc.peer_id_addr.val[4], desc.peer_id_addr.val[3],
+             desc.peer_id_addr.val[2], desc.peer_id_addr.val[1], desc.peer_id_addr.val[0],
+             desc.peer_ota_addr.val[5], desc.peer_ota_addr.val[4], desc.peer_ota_addr.val[3],
+             desc.peer_ota_addr.val[2], desc.peer_ota_addr.val[1], desc.peer_ota_addr.val[0],
+             static_cast<unsigned>(desc.conn_itvl),
+             static_cast<unsigned>(desc.conn_latency),
+             static_cast<unsigned>(desc.supervision_timeout));
     if (central) {
         const int rc = ble_gattc_exchange_mtu(connHandle, onMtu, nullptr);
         if (rc != 0) {
             ESP_LOGW(kTag, "mtu exchange rc=%d", rc);
             startDiscovery(connHandle);
         }
+        // Scan was cancelled before the outgoing connect: resume it.
+        requestRestart(false, true);
     } else {
-        // Serving a peer keeps the GATT database busy but advertising can
-        // continue for the remaining slots.
-        requestRestart(true, false);
+        // Do NOT restart advertising/scan here: the controller keeps advertising
+        // while connected, and restarting from the timer task right after the
+        // link comes up makes Windows drop it (reason 531) before any ATT.
     }
-    requestRestart(false, true);
 }
 
 int gapEvent(struct ble_gap_event* event, void* arg) {
@@ -640,9 +655,11 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             return 0;
         case BLE_GAP_EVENT_DISCONNECT:
             removePeer(event->disconnect.conn.conn_handle);
-            ESP_LOGI(kTag, "disconnesso 0x%04x (reason %d)",
-                     event->disconnect.conn.conn_handle,
-                     event->disconnect.reason);
+            ESP_LOGI(kTag, "disconnesso 0x%04x (reason %d itvl=%u lat=%u timeout=%u)",
+                     event->disconnect.conn.conn_handle, event->disconnect.reason,
+                     static_cast<unsigned>(event->disconnect.conn.conn_itvl),
+                     static_cast<unsigned>(event->disconnect.conn.conn_latency),
+                     static_cast<unsigned>(event->disconnect.conn.supervision_timeout));
             requestRestart(true, true);
             return 0;
         case BLE_GAP_EVENT_DISC:
@@ -726,6 +743,26 @@ void hostSync(void) {
     if (rc != 0) {
         ESP_LOGE(kTag, "addr type rc=%d", rc);
         return;
+    }
+    // Address cache-buster: iOS caches the GATT DB per peripheral address. With
+    // the public MAC, a phone that saw an older/empty DB keeps using the cache
+    // (connect -> discover from cache -> no BitChat service -> disconnect 0x13).
+    // A stable random-static address derived from the peer ID forces a fresh
+    // discovery while keeping the identity consistent across reboots.
+    if (g_scanPeerIdValid) {
+        ble_addr_t rnd = {};
+        std::memcpy(rnd.val, g_scanPeerId, sizeof(rnd.val));
+        rnd.val[5] = static_cast<uint8_t>((rnd.val[5] & 0x3f) | 0xc0);
+        rnd.type = BLE_ADDR_RANDOM;
+        const int rndRc = ble_hs_id_set_rnd(rnd.val);
+        if (rndRc == 0) {
+            g_ownAddrType = BLE_OWN_ADDR_RANDOM;
+            ESP_LOGI(kTag, "BLE addr %02x:%02x:%02x:%02x:%02x:%02x (random static)",
+                     rnd.val[5], rnd.val[4], rnd.val[3], rnd.val[2], rnd.val[1],
+                     rnd.val[0]);
+        } else {
+            ESP_LOGW(kTag, "random addr rc=%d", rndRc);
+        }
     }
     std::memset(g_selfAddr, 0, sizeof(g_selfAddr));
     const uint8_t idType =

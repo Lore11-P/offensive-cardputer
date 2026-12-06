@@ -30,20 +30,117 @@ void orbitSelfTest();
 #endif
 
 #ifdef ORBIT_DIAG_BITCHAT
+#include <cstring>
+
+#include "esp_timer.h"
 #include "orbit_bitchat/BitchatProtocol.h"
 #include "orbit_bitchat/BitchatTransport.h"
+
+namespace {
+constexpr size_t kDiagSlots = 4;
+constexpr size_t kDiagMax = 600;
+struct DiagFrame {
+    uint16_t len;
+    uint8_t data[kDiagMax];
+};
+DiagFrame g_diag[kDiagSlots];
+volatile size_t g_diagHead = 0;
+volatile size_t g_diagTail = 0;
+
+// Callback del task NimBLE: copia e basta, il parsing gira nel main task.
+void diagRx(const uint8_t* data, size_t len) {
+    if (len == 0 || len > kDiagMax) {
+        return;
+    }
+    const size_t slot = g_diagHead % kDiagSlots;
+    g_diag[slot].len = static_cast<uint16_t>(len);
+    std::memcpy(g_diag[slot].data, data, len);
+    if (g_diagHead - g_diagTail >= kDiagSlots) {
+        ++g_diagTail;
+    }
+    ++g_diagHead;
+}
+}  // namespace
+
+// Sessione BitChat headless: annuncia, risponde e stampa tutto su seriale.
 static void bitchatDiag() {
+    esp_log_level_set("NimBLE", ESP_LOG_DEBUG);
     orbit_bitchat::Identity identity;
-    ESP_LOGI(TAG, "BITCHAT diag identity=%d", orbit_bitchat::identityEnsure(&identity) ? 1 : 0);
+    if (!orbit_bitchat::identityEnsure(&identity)) {
+        ESP_LOGE(TAG, "BITCHAT diag: identita' non disponibile");
+        return;
+    }
     orbit_bitchat::transportSetPeerId(identity.peerId);
-    const bool started = orbit_bitchat::transportStart([](const uint8_t* data, size_t len) {
-        ESP_LOGI(TAG, "BITCHAT rx %u", static_cast<unsigned>(len));
-    });
-    ESP_LOGI(TAG, "BITCHAT diag transport=%d", started ? 1 : 0);
-    delay(8000);
-    ESP_LOGI(TAG, "BITCHAT diag peers=%d subscriber=%d", orbit_bitchat::transportPeerCount(),
-             orbit_bitchat::transportHasSubscriber() ? 1 : 0);
+    if (!orbit_bitchat::transportStart(diagRx)) {
+        ESP_LOGE(TAG, "BITCHAT diag: transport non avviato");
+        return;
+    }
+    ESP_LOGI(TAG, "BITCHAT diag start peer=%02x%02x%02x%02x%02x%02x%02x%02x nick=%s",
+             identity.peerId[0], identity.peerId[1], identity.peerId[2], identity.peerId[3],
+             identity.peerId[4], identity.peerId[5], identity.peerId[6], identity.peerId[7],
+             identity.nickname);
+
+    uint8_t packet[512];
+    bool sentAnnounce = false;
+    bool sentMessage = false;
+    uint32_t nextAnnounce = 0;
+    uint32_t nextStatus = 0;
+    for (int tick = 0; tick < 6000; ++tick) {  // 600 s: tempo per il test col telefono
+        while (g_diagTail != g_diagHead) {
+            DiagFrame frame;
+            const size_t slot = g_diagTail % kDiagSlots;
+            frame = g_diag[slot];
+            ++g_diagTail;
+            ESP_LOGI(TAG, "BITCHAT rx %u byte", static_cast<unsigned>(frame.len));
+            orbit_bitchat::Incoming in;
+            if (!orbit_bitchat::parseIncoming(frame.data, frame.len, &in)) {
+                ESP_LOGW(TAG, "BITCHAT parse reject");
+                continue;
+            }
+            if (in.isAnnounce) {
+                ESP_LOGI(TAG,
+                         "BITCHAT announce peer=%02x%02x%02x%02x%02x%02x%02x%02x nick=%s ts=%llu",
+                         in.senderId[0], in.senderId[1], in.senderId[2], in.senderId[3],
+                         in.senderId[4], in.senderId[5], in.senderId[6], in.senderId[7],
+                         in.nickname, static_cast<unsigned long long>(in.timestamp));
+            } else {
+                ESP_LOGI(TAG, "BITCHAT message from=%02x%02x text=\"%s\"", in.senderId[0],
+                         in.senderId[1], in.text);
+            }
+        }
+
+        const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+        const bool synced = orbit_bitchat::clockSynced();
+        if (orbit_bitchat::transportHasSubscriber() && synced &&
+            static_cast<int32_t>(now - nextAnnounce) >= 0) {
+            size_t len = 0;
+            if (orbit_bitchat::buildAnnounce(identity, packet, sizeof(packet), &len)) {
+                const int rc = orbit_bitchat::transportSend(packet, len);
+                ESP_LOGI(TAG, "BITCHAT tx announce len=%u rc=%d", static_cast<unsigned>(len), rc);
+                sentAnnounce = true;
+                nextAnnounce = now + 5000;
+            }
+            if (sentAnnounce && !sentMessage) {
+                size_t mlen = 0;
+                if (orbit_bitchat::buildMessage(identity, "orbit-diag ping", packet,
+                                                sizeof(packet), &mlen)) {
+                    const int rc = orbit_bitchat::transportSend(packet, mlen);
+                    ESP_LOGI(TAG, "BITCHAT tx message len=%u rc=%d",
+                             static_cast<unsigned>(mlen), rc);
+                    sentMessage = true;
+                }
+            }
+        }
+        if (static_cast<int32_t>(now - nextStatus) >= 0) {
+            nextStatus = now + 5000;
+            ESP_LOGI(TAG, "BITCHAT status peers=%d sub=%d synced=%d",
+                     orbit_bitchat::transportPeerCount(),
+                     orbit_bitchat::transportHasSubscriber() ? 1 : 0, synced ? 1 : 0);
+        }
+        delay(100);
+    }
     orbit_bitchat::transportStop();
+    ESP_LOGI(TAG, "BITCHAT diag end");
 }
 #endif
 
