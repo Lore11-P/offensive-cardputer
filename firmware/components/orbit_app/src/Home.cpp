@@ -6,6 +6,7 @@
 #include "SettingsUi.h"
 #include "StoreUi.h"
 #include "Ui.h"
+#include "orbit_bitchat/Bitchat.h"
 #include "orbit_chat/Chat.h"
 #include "orbit_mascot/Mascot.h"
 
@@ -41,6 +42,7 @@ void runBluetooth() {
     menu.addItem("Scanner BLE non disponibile", "ble", [] {}, false);
 #endif
     menu.addItem("Chat BLE", "chat", [] { orbit_chat::runMenu(); });
+    menu.addItem("BitChat (ufficiale)", "chat", [] { orbit_bitchat::runMenu(); });
     menu.setHint("ENTER=apri  `=indietro");
     menu.run(true);
 }

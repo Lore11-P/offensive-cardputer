@@ -29,6 +29,24 @@ static const char *TAG = "orbit";
 void orbitSelfTest();
 #endif
 
+#ifdef ORBIT_DIAG_BITCHAT
+#include "orbit_bitchat/BitchatProtocol.h"
+#include "orbit_bitchat/BitchatTransport.h"
+static void bitchatDiag() {
+    orbit_bitchat::Identity identity;
+    ESP_LOGI(TAG, "BITCHAT diag identity=%d", orbit_bitchat::identityEnsure(&identity) ? 1 : 0);
+    orbit_bitchat::transportSetPeerId(identity.peerId);
+    const bool started = orbit_bitchat::transportStart([](const uint8_t* data, size_t len) {
+        ESP_LOGI(TAG, "BITCHAT rx %u", static_cast<unsigned>(len));
+    });
+    ESP_LOGI(TAG, "BITCHAT diag transport=%d", started ? 1 : 0);
+    delay(8000);
+    ESP_LOGI(TAG, "BITCHAT diag peers=%d subscriber=%d", orbit_bitchat::transportPeerCount(),
+             orbit_bitchat::transportHasSubscriber() ? 1 : 0);
+    orbit_bitchat::transportStop();
+}
+#endif
+
 #ifdef ORBIT_DIAG_STORE
 static void diagStore() {
     ESP_LOGI(TAG, "DIAG store start");
@@ -113,6 +131,9 @@ extern "C" void app_main(void) {
     orbit_debug::begin();
 #ifdef ORBIT_DIAG_SELFTEST
     orbitSelfTest();
+#endif
+#ifdef ORBIT_DIAG_BITCHAT
+    bitchatDiag();
 #endif
 
     ESP_LOGI(TAG, "Home");

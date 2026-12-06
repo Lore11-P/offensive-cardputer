@@ -3,6 +3,11 @@ idf_component_register(SRCS "main.cpp" "selftest.cpp"
                        REQUIRES orbit_app orbit_store orbit_wren orbit_settings orbit_debug orbit_hal
                                 orbit_mascot orbit_audio orbit_ble orbit_wifi nvs_flash)
 
+option(ORBIT_DIAG_BITCHAT "Auto-test seriale del trasporto BitChat" OFF)
+if (ORBIT_DIAG_BITCHAT)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE ORBIT_DIAG_BITCHAT=1)
+endif()
+
 option(ORBIT_DIAG_SELFTEST "Auto-test seriale di bring-up (display, NVS, SD, audio, radio)" OFF)
 if (ORBIT_DIAG_SELFTEST)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE ORBIT_DIAG_SELFTEST=1)

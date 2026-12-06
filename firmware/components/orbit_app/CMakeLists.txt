@@ -4,4 +4,5 @@ idf_component_register(
   INCLUDE_DIRS "include"
   REQUIRES orbit_ui orbit_store orbit_wren orbit_settings orbit_chat orbit_native_games
            orbit_mascot orbit_ble orbit_audio orbit_wifi orbit_ir orbit_tools
+           orbit_bitchat
 )
