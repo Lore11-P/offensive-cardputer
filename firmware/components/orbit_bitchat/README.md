@@ -25,21 +25,26 @@ relay multi-hop né riassemblaggio dei frammenti.
 - MESSAGE broadcast firmato, testo UTF-8 fino a **80 byte** (frame 174 B, sotto
   l'MTU iPhone ~185: nessuna frammentazione).
 - **Immagini** dal canale pubblico: l'app manda un `fileTransfer` (0x22) in
-  chiaro, frammentato (0x20). Il firmware riassembla fino a 96 KB, accetta
-  pacchetti **v1 e v2** e DEFLATE raw (app ufficiale) o zlib (witchat), poi
-  mostra il JPEG a schermo intero (JPEGDEC). Le immagini dell'app sono già
-  ridotte a 448 px / ~45 KB.
-- Per far spazio al buffer immagine su heap (dopo il BT restano ~12 KB), il
-  framebuffer 16bpp viene rilasciato all'arrivo del primo frammento. Alla fine
-  della ricezione il **BLE viene fermato** (libera ~169 KB), l'immagine viene
-  decodificata, poi la radio viene riavviata e il telefono si riconnette.
+  chiaro, frammentato (0x20). Il firmware riassembla fino a 96 KB in slot da
+  512 B, accetta pacchetti **v1 e v2** e DEFLATE raw (app ufficiale) o zlib
+  (witchat). I frammenti non compressi sono copiati direttamente dal task
+  NimBLE; quelli compressi (il cui header è dentro il DEFLATE) passano da un
+  park da 600 B e vengono espansi nel task UI, dove `puff` ha stack.
+- Quando l'immagine è completa viene **salvata** in
+  `/sd/photos/photo_<id>.jpg` e la chat mostra
+  `Foto salvata in /sd/photos`; il BLE **non viene fermato** e il telefono
+  resta connesso. La visione successiva è da
+  `Strumenti -> Scheda SD -> Sfoglia -> photos`: JPEGDEC legge il file a
+  blocchi (17.884 B), quindi non serve un buffer da 41 KB. Le foto progressive
+  usano `JPEG_SCALE_HALF` (il quarto di scala di JPEGDEC produce una griglia).
 - Nota: i pacchetti FILE v2 degli client attuali non superano il controllo
   Ed25519 del preimage (il frame è strutturalmente valido). Le immagini da un
   peer con ANNOUNCE già verificato vengono accettate con un warning; i MESSAGE
   restano a verifica stretta. Una immagine alla volta.
-- Verificato con witchat su PC: JPEG 448×448 da 41.528 B (89 frammenti) e
-  800×500 da 17.666 B (38 frammenti) riassemblate e mostrate (`shown`), con
-  `drop=0`; il diag seriale stampa `start`, `complete` e `shown`.
+- Verificato con witchat su PC (COM5): 448×448 da 41.528 B (89 frammenti, 1 da
+  deflate) e 800×500 da 17.666 B (38 frammenti, 3 da deflate) salvate, con
+  `drop=0`, `save done ok` e `fb=64800`; 448 dopo 800 ancora 89/89. La vista
+  riporta `view 224x224` / `view 400x250`, poi `shown`.
 - La Cardputer non ha RTC: il primo pacchetto verificato fornisce il clock
   (`clockSynced()`), altrimenti l'ANNOUNCE è rimandato perché l'app scarta
   timestamp con skew > 10 minuti.

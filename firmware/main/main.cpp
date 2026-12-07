@@ -51,8 +51,16 @@ volatile size_t g_diagTail = 0;
 volatile size_t g_diagDropped = 0;
 
 // Callback del task NimBLE: copia e basta, il parsing gira nel main task.
+// Image slices take the fast path: they are stored in the reassembly slots
+// here, so a burst can never overflow this queue.
 void diagRx(const uint8_t* data, size_t len) {
-    if (len == 0 || len > kDiagMax) {
+    if (len == 0) {
+        return;
+    }
+    if (orbit_bitchat::imageAcceptWire(data, len)) {
+        return;
+    }
+    if (len > kDiagMax) {
         return;
     }
     const size_t slot = g_diagHead % kDiagSlots;
@@ -92,8 +100,11 @@ static void bitchatDiag() {
     bool sentMessage = false;
     uint32_t nextAnnounce = 0;
     uint32_t nextStatus = 0;
-    uint16_t fragAccepted = 0;
+    uint16_t fragLastLogged = 0;
+    uint16_t imgGot = 0;
+    uint16_t imgTotal = 0;
     for (int tick = 0; tick < 60000; ++tick) {  // ~600 s con delay(10)
+        orbit_bitchat::imageDrainParked();
         while (g_diagTail != g_diagHead) {
             DiagFrame frame;
             const size_t slot = g_diagTail % kDiagSlots;
@@ -108,12 +119,9 @@ static void bitchatDiag() {
                 continue;
             }
             if (in.isFragment) {
-                if (orbit_bitchat::imageAcceptFragment(in)) {
-                    ++fragAccepted;
-                    if ((fragAccepted & 7u) == 0) {
-                        ESP_LOGI(TAG, "BITCHAT frag %u", fragAccepted);
-                    }
-                }
+                // Only signed slices reach here; unsigned slices are already
+                // stored by imageAcceptWire() in diagRx().
+                orbit_bitchat::imageAcceptFragment(in);
                 continue;
             }
             if (in.isAnnounce) {
@@ -128,21 +136,29 @@ static void bitchatDiag() {
             }
         }
 
+        orbit_bitchat::imageProgress(&imgGot, &imgTotal);
+        if (imgGot >= static_cast<uint16_t>(fragLastLogged + 8) ||
+            (imgTotal != 0 && imgGot == imgTotal && imgGot != fragLastLogged)) {
+            fragLastLogged = imgGot;
+            ESP_LOGI(TAG, "BITCHAT frag %u/%u", static_cast<unsigned>(imgGot),
+                     static_cast<unsigned>(imgTotal));
+        }
+        if (const uint8_t lost = orbit_bitchat::imageTakeLost()) {
+            ESP_LOGW(TAG, "BITCHAT image lost reason=%u", static_cast<unsigned>(lost));
+        }
+
         if (orbit_bitchat::imageReady()) {
-            ESP_LOGI(TAG, "BITCHAT image decoding");
-            orbit_bitchat::transportStop();
-            if (!orbit_bitchat::imageShow()) {
-                ESP_LOGW(TAG, "BITCHAT image failed");
+            char path[64] = {};
+            // imageSave consumes the transfer and restores sprite/SD itself,
+            // so there is no imageReset() here.
+            const bool saved = orbit_bitchat::imageSave(path, sizeof(path));
+            ESP_LOGI(TAG, "BITCHAT saved=%d path=%s free=%u largest=%u", saved ? 1 : 0, path,
+                     static_cast<unsigned>(esp_get_free_heap_size()),
+                     static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+            fragLastLogged = 0;
+            if (saved && orbit_bitchat::showJpegFile(path, 20000)) {
+                ESP_LOGI(TAG, "BITCHAT shown");
             }
-            orbit_bitchat::imageReset();
-            g_diagHead = 0;
-            g_diagTail = 0;
-            fragAccepted = 0;
-            orbit_bitchat::transportSetPeerId(identity.peerId);
-            if (!orbit_bitchat::transportStart(diagRx)) {
-                ESP_LOGW(TAG, "BITCHAT radio restart failed");
-            }
-            nextAnnounce = 0;
         }
 
         const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
@@ -169,10 +185,11 @@ static void bitchatDiag() {
         }
         if (static_cast<int32_t>(now - nextStatus) >= 0) {
             nextStatus = now + 5000;
-            ESP_LOGI(TAG, "BITCHAT status peers=%d sub=%d synced=%d drop=%u frag=%u",
+            ESP_LOGI(TAG, "BITCHAT status peers=%d sub=%d synced=%d drop=%u frag=%u/%u",
                      orbit_bitchat::transportPeerCount(),
                      orbit_bitchat::transportHasSubscriber() ? 1 : 0, synced ? 1 : 0,
-                     static_cast<unsigned>(g_diagDropped), fragAccepted);
+                     static_cast<unsigned>(g_diagDropped), static_cast<unsigned>(imgGot),
+                     static_cast<unsigned>(imgTotal));
         }
         delay(10);
     }
