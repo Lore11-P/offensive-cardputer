@@ -37,6 +37,9 @@ relay multi-hop né riassemblaggio dei frammenti.
   Ed25519 del preimage (il frame è strutturalmente valido). Le immagini da un
   peer con ANNOUNCE già verificato vengono accettate con un warning; i MESSAGE
   restano a verifica stretta. Una immagine alla volta.
+- Verificato con witchat su PC: JPEG 448×448 da 41.528 B (89 frammenti) e
+  800×500 da 17.666 B (38 frammenti) riassemblate e mostrate (`shown`), con
+  `drop=0`; il diag seriale stampa `start`, `complete` e `shown`.
 - La Cardputer non ha RTC: il primo pacchetto verificato fornisce il clock
   (`clockSynced()`), altrimenti l'ANNOUNCE è rimandato perché l'app scarta
   timestamp con skew > 10 minuti.
