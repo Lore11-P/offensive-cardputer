@@ -90,6 +90,23 @@ bool buildMessage(const Identity& identity, const char* text, uint8_t* out, size
 // and cached by peer ID; MESSAGE from a known peer is returned as hasText.
 bool parseIncoming(const uint8_t* data, size_t len, Incoming* out);
 
+// A complete FILE (0x22) frame, signature-verified but not decompressed.
+// `payload` points into the caller's buffer; `prefixBytes` is the width of the
+// original-size prefix (2 for v1, 4 for v2) when `compressed`.
+struct FileFrame {
+    uint8_t version = 0;
+    bool compressed = false;
+    size_t prefixBytes = 0;
+    uint32_t originalSize = 0;
+    const uint8_t* payload = nullptr;
+    size_t payloadLen = 0;
+};
+bool verifyFileFrame(const uint8_t* data, size_t len, FileFrame* out);
+
+// Parses a decompressed file TLV (mime/name/content). `fileData` points into
+// `data`; the caller keeps the buffer alive while using it.
+bool parseFileTlv(const uint8_t* data, size_t len, Incoming* out);
+
 // Returns the cached nickname for a peer ID, or "".
 const char* peerNickname(const uint8_t peerId[8]);
 

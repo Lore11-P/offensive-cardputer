@@ -90,7 +90,7 @@ static void bitchatDiag() {
     bool sentMessage = false;
     uint32_t nextAnnounce = 0;
     uint32_t nextStatus = 0;
-    for (int tick = 0; tick < 6000; ++tick) {  // 600 s: tempo per il test col telefono
+    for (int tick = 0; tick < 60000; ++tick) {  // ~600 s con delay(10)
         while (g_diagTail != g_diagHead) {
             DiagFrame frame;
             const size_t slot = g_diagTail % kDiagSlots;
@@ -123,9 +123,18 @@ static void bitchatDiag() {
 
         if (orbit_bitchat::imageReady()) {
             ESP_LOGI(TAG, "BITCHAT image decoding");
+            orbit_bitchat::transportStop();
             if (!orbit_bitchat::imageShow()) {
                 ESP_LOGW(TAG, "BITCHAT image failed");
             }
+            orbit_bitchat::imageReset();
+            g_diagHead = 0;
+            g_diagTail = 0;
+            orbit_bitchat::transportSetPeerId(identity.peerId);
+            if (!orbit_bitchat::transportStart(diagRx)) {
+                ESP_LOGW(TAG, "BITCHAT radio restart failed");
+            }
+            nextAnnounce = 0;
         }
 
         const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);

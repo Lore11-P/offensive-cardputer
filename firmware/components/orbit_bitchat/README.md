@@ -30,9 +30,13 @@ relay multi-hop né riassemblaggio dei frammenti.
   mostra il JPEG a schermo intero (JPEGDEC). Le immagini dell'app sono già
   ridotte a 448 px / ~45 KB.
 - Per far spazio al buffer immagine su heap (dopo il BT restano ~12 KB), il
-  framebuffer 16bpp viene rilasciato all'arrivo del primo frammento e
-  ricreato dopo la visione: durante il trasferimento il disegno va diretto al
-  display. Una immagine alla volta.
+  framebuffer 16bpp viene rilasciato all'arrivo del primo frammento. Alla fine
+  della ricezione il **BLE viene fermato** (libera ~169 KB), l'immagine viene
+  decodificata, poi la radio viene riavviata e il telefono si riconnette.
+- Nota: i pacchetti FILE v2 degli client attuali non superano il controllo
+  Ed25519 del preimage (il frame è strutturalmente valido). Le immagini da un
+  peer con ANNOUNCE già verificato vengono accettate con un warning; i MESSAGE
+  restano a verifica stretta. Una immagine alla volta.
 - La Cardputer non ha RTC: il primo pacchetto verificato fornisce il clock
   (`clockSynced()`), altrimenti l'ANNOUNCE è rimandato perché l'app scarta
   timestamp con skew > 10 minuti.

@@ -466,9 +466,23 @@ void runChat() {
         const uint32_t now = millis();
         drainIncoming();
         if (imageReady()) {
+            // The frame is fully received: stop BLE, which frees ~169 KB, show
+            // the image (compressed+decompressed+JPEG needs ~98 KB), then
+            // restart the radio.
+            transportStop();
             if (!imageShow()) {
                 setError("immagine non valida");
             }
+            imageReset();
+            portENTER_CRITICAL(&g_rxLock);
+            g_rxHead = 0;
+            g_rxTail = 0;
+            portEXIT_CRITICAL(&g_rxLock);
+            transportSetPeerId(g_identity.peerId);
+            if (!transportStart(onPacket)) {
+                setError("radio non riavviata");
+            }
+            g_nextAnnounceAt = 0;
             g_dirty = true;
         }
         maybeAnnounce(now);

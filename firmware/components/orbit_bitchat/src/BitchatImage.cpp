@@ -1,7 +1,10 @@
-#include "orbit_bitchat/BitchatImage.h"
+﻿#include "orbit_bitchat/BitchatImage.h"
 
 #include <cstdlib>
 #include <cstring>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <esp_heap_caps.h>
 #include <esp_log.h>
@@ -9,7 +12,11 @@
 #include "Display.h"
 #include "Navigation.h"
 #include "orbit_compat.h"
+#include "orbit_store/Store.h"
 #include "JPEGDEC.h"
+extern "C" {
+#include "puff.h"
+}
 
 namespace orbit_bitchat {
 namespace {
@@ -161,39 +168,143 @@ bool imageReady() {
     return g_fileReady;
 }
 
-bool imageShow() {
-    Incoming file;
-    if (g_fragBuf == nullptr || g_fragLen == 0 ||
-        !parseIncoming(g_fragBuf, g_fragLen, &file) || !file.isFile) {
-        if (g_fragBuf != nullptr && g_fragLen >= 14) {
-            ESP_LOGW(kTag, "invalid packet v=%u type=%02x flags=%02x plen=%u len=%u",
-                     g_fragBuf[0], g_fragBuf[1], g_fragBuf[11],
-                     static_cast<unsigned>((g_fragBuf[12] << 8) | g_fragBuf[13]),
-                     static_cast<unsigned>(g_fragLen));
-        } else {
-            ESP_LOGW(kTag, "invalid file packet (%u byte)",
-                     static_cast<unsigned>(g_fragLen));
+static int fileRead(void* ctx, unsigned char* buf, int len) {
+    const int fd = *static_cast<int*>(ctx);
+    const ssize_t n = read(fd, buf, static_cast<size_t>(len));
+    return static_cast<int>(n);
+}
+
+bool showCompressedFile(const FileFrame& frame) {
+    const char* path = "/sd/orbit_img.bin";
+    bool mounted = orbit_store::mountSd();
+    if (!mounted) {
+        path = "/littlefs/orbit_img.bin";
+        mounted = orbit_store::mountLittleFs();
+    }
+    if (!mounted) {
+        ESP_LOGW(kTag, "nessun filesystem per lo streaming");
+        return false;
+    }
+    int fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) {
+        ESP_LOGW(kTag, "open %s failed", path);
+        return false;
+    }
+    size_t written = 0;
+    while (written < frame.payloadLen) {
+        const ssize_t n = write(fd, frame.payload + written, frame.payloadLen - written);
+        if (n <= 0) {
+            ESP_LOGW(kTag, "write immagine fallita");
+            close(fd);
+            unlink(path);
+            return false;
         }
-        imageReset();
+        written += static_cast<size_t>(n);
+    }
+    close(fd);
+
+    // The compressed frame is on flash; release its RAM before allocating the
+    // decompressed TLV (37-45 KB).
+    std::free(g_fragBuf);
+    g_fragBuf = nullptr;
+    g_fragCap = 0;
+
+    uint8_t* tlv = static_cast<uint8_t*>(std::malloc(frame.originalSize + 1));
+    if (tlv == nullptr) {
+        ESP_LOGE(kTag, "no TLV memory: %u (free=%u largest=%u)",
+                 static_cast<unsigned>(frame.originalSize),
+                 static_cast<unsigned>(esp_get_free_heap_size()),
+                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+        unlink(path);
         return false;
     }
-    if (file.fileLen < 4 || file.fileData[0] != 0xFF || file.fileData[1] != 0xD8) {
-        ESP_LOGW(kTag, "unsupported image: mime='%s' name='%s' bytes=%u", file.mime,
-                 file.fileName, static_cast<unsigned>(file.fileLen));
-        imageReset();
+
+    fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        std::free(tlv);
+        unlink(path);
         return false;
     }
-    ESP_LOGI(kTag, "file: mime='%s' name='%s' bytes=%u", file.mime, file.fileName,
+    uint8_t hdr[2] = {};
+    const off_t skip = static_cast<off_t>(frame.prefixBytes);
+    lseek(fd, skip, SEEK_SET);
+    const ssize_t hdrLen = read(fd, hdr, sizeof(hdr));
+    const bool zlib = hdrLen == 2 && (hdr[0] & 0x0F) == 8 &&
+                      (((static_cast<unsigned>(hdr[0]) << 8) | hdr[1]) % 31) == 0;
+    lseek(fd, static_cast<off_t>(skip + (zlib ? 2 : 0)), SEEK_SET);
+
+    unsigned long outLen = frame.originalSize;
+    const int rc = puff_stream(tlv, &outLen, fileRead, &fd);
+    close(fd);
+    unlink(path);
+    if (rc != 0 || outLen != frame.originalSize) {
+        ESP_LOGW(kTag, "inflate rc=%d zlib=%d out=%lu/%lu", rc, zlib ? 1 : 0, outLen,
+                 static_cast<unsigned long>(frame.originalSize));
+        std::free(tlv);
+        return false;
+    }
+
+    Incoming file;
+    if (!parseFileTlv(tlv, outLen, &file) || !file.isFile || file.fileLen < 4 ||
+        file.fileData[0] != 0xFF || file.fileData[1] != 0xD8) {
+        ESP_LOGW(kTag, "TLV immagine non valido");
+        std::free(tlv);
+        return false;
+    }
+    ESP_LOGI(kTag, "stream file: mime='%s' name='%s' bytes=%u", file.mime, file.fileName,
              static_cast<unsigned>(file.fileLen));
     const bool ok = showJpeg(file.fileData, file.fileLen);
-    if (!ok) {
-        ESP_LOGW(kTag, "jpeg decode failed");
-    } else {
+    if (ok) {
         ESP_LOGI(kTag, "shown");
+    } else {
+        ESP_LOGW(kTag, "jpeg decode failed");
     }
-    std::free(file.ownedPayload);
-    imageReset();
+    std::free(tlv);
     return ok;
+}
+
+bool imageShow() {
+    Incoming file;
+    if (g_fragBuf != nullptr && g_fragLen != 0 &&
+        parseIncoming(g_fragBuf, g_fragLen, &file) && file.isFile) {
+        if (file.fileLen < 4 || file.fileData[0] != 0xFF || file.fileData[1] != 0xD8) {
+            ESP_LOGW(kTag, "unsupported image: mime='%s' name='%s' bytes=%u", file.mime,
+                     file.fileName, static_cast<unsigned>(file.fileLen));
+            std::free(file.ownedPayload);
+            imageReset();
+            return false;
+        }
+        ESP_LOGI(kTag, "file: mime='%s' name='%s' bytes=%u", file.mime, file.fileName,
+                 static_cast<unsigned>(file.fileLen));
+        const bool ok = showJpeg(file.fileData, file.fileLen);
+        if (!ok) {
+            ESP_LOGW(kTag, "jpeg decode failed");
+        } else {
+            ESP_LOGI(kTag, "shown");
+        }
+        std::free(file.ownedPayload);
+        imageReset();
+        return ok;
+    }
+
+    // The in-RAM path needs compressed + decompressed buffers at once. For
+    // 37-45 KB phone photos that does not fit: verify the frame, park the
+    // compressed payload on LittleFS, free the frame, then inflate with input
+    // pulled from the file into a single TLV buffer.
+    if (g_fragBuf != nullptr && g_fragLen != 0) {
+        FileFrame frame;
+        if (verifyFileFrame(g_fragBuf, g_fragLen, &frame) && frame.compressed) {
+            const bool ok = showCompressedFile(frame);
+            imageReset();
+            return ok;
+        }
+        ESP_LOGW(kTag, "invalid packet v=%u type=%02x flags=%02x plen=%u len=%u",
+                 g_fragBuf[0], g_fragBuf[1], g_fragBuf[11],
+                 static_cast<unsigned>((g_fragBuf[12] << 8) | g_fragBuf[13]),
+                 static_cast<unsigned>(g_fragLen));
+    }
+    imageReset();
+    return false;
 }
 
 bool showJpeg(const uint8_t* data, size_t len) {
@@ -248,3 +359,4 @@ bool showJpeg(const uint8_t* data, size_t len) {
 }
 
 }  // namespace orbit_bitchat
+

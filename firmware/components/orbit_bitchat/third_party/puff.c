@@ -80,6 +80,7 @@
  */
 
 #include <setjmp.h>             /* for setjmp(), longjmp(), and jmp_buf */
+#include <string.h>             /* memmove() for the streaming reader */
 #include "puff.h"               /* prototype for puff() */
 
 #define local static            /* for local function definitions */
@@ -93,6 +94,7 @@
 #define MAXDCODES 30            /* maximum number of distance codes */
 #define MAXCODES (MAXLCODES+MAXDCODES)  /* maximum codes lengths to read */
 #define FIXLCODES 288           /* number of fixed literal/length codes */
+#define PUFF_INBUF 2048         /* streaming input buffer (OrbitOS addition) */
 
 /* input and output state */
 struct state {
@@ -108,9 +110,41 @@ struct state {
     int bitbuf;                 /* bit buffer */
     int bitcnt;                 /* number of bits in bit buffer */
 
+    /* streaming input (puff_stream); read == NIL for the memory variant */
+    puff_read_fn read;
+    void *readctx;
+    unsigned char inbuf[PUFF_INBUF];
+    unsigned long totalread;
+
     /* input limit error return state for bits() and decode() */
     jmp_buf env;
 };
+
+/* Ensure at least `need` bytes are buffered. Memory mode checks only. */
+local int fill(struct state *s, unsigned long need)
+{
+    if (s->read == 0)
+        return s->incnt + need <= s->inlen ? 0 : 1;
+
+    while (s->inlen - s->incnt < need) {
+        if (s->incnt > 0) {
+            unsigned long rem = s->inlen - s->incnt;
+            if (rem > 0)
+                memmove(s->inbuf, s->inbuf + s->incnt, rem);
+            s->incnt = 0;
+            s->inlen = rem;
+        }
+        if (s->inlen == PUFF_INBUF)
+            return 1;
+        int n = s->read(s->readctx, s->inbuf + s->inlen,
+                        (int)(PUFF_INBUF - s->inlen));
+        if (n <= 0)
+            return 1;
+        s->inlen += (unsigned long)n;
+        s->totalread += (unsigned long)n;
+    }
+    return 0;
+}
 
 /*
  * Return need bits from the input stream.  This always leaves less than
@@ -130,8 +164,10 @@ local int bits(struct state *s, int need)
     /* load at least need bits into val */
     val = s->bitbuf;
     while (s->bitcnt < need) {
-        if (s->incnt == s->inlen)
-            longjmp(s->env, 1);         /* out of input */
+        if (s->incnt == s->inlen) {
+            if (fill(s, 1) != 0)
+                longjmp(s->env, 1);         /* out of input */
+        }
         val |= (long)(s->in[s->incnt++]) << s->bitcnt;  /* load eight bits */
         s->bitcnt += 8;
     }
@@ -170,7 +206,7 @@ local int stored(struct state *s)
     s->bitcnt = 0;
 
     /* get length and check against its one's complement */
-    if (s->incnt + 4 > s->inlen)
+    if (fill(s, 4) != 0)
         return 2;                               /* not enough input */
     len = s->in[s->incnt++];
     len |= s->in[s->incnt++] << 8;
@@ -179,17 +215,22 @@ local int stored(struct state *s)
         return -2;                              /* didn't match complement! */
 
     /* copy len bytes from in to out */
-    if (s->incnt + len > s->inlen)
-        return 2;                               /* not enough input */
     if (s->out != NIL) {
         if (s->outcnt + len > s->outlen)
             return 1;                           /* not enough output space */
-        while (len--)
+        while (len--) {
+            if (s->incnt == s->inlen && fill(s, 1) != 0)
+                return 2;                       /* not enough input */
             s->out[s->outcnt++] = s->in[s->incnt++];
+        }
     }
     else {                                      /* just scanning */
         s->outcnt += len;
-        s->incnt += len;
+        while (len--) {
+            if (s->incnt == s->inlen && fill(s, 1) != 0)
+                return 2;
+            s->incnt++;
+        }
     }
 
     /* done with a valid stored block */
@@ -790,13 +831,39 @@ local int dynamic(struct state *s)
  *   block (if it was a fixed or dynamic block) are undefined and have no
  *   expected values to check.
  */
+local int puff_run(struct state *s)
+{
+    int last, type;             /* block information */
+    int err;                    /* return value */
+
+    /* return if bits() or decode() tries to read past available input */
+    if (setjmp(s->env) != 0)            /* if came back here via longjmp() */
+        err = 2;                        /* then skip do-loop, return error */
+    else {
+        /* process blocks until last block or error */
+        do {
+            last = bits(s, 1);          /* one if last block */
+            type = bits(s, 2);          /* block type 0..3 */
+            err = type == 0 ?
+                    stored(s) :
+                    (type == 1 ?
+                        fixed(s) :
+                        (type == 2 ?
+                            dynamic(s) :
+                            -1));       /* type == 3, invalid */
+            if (err != 0)
+                break;                  /* return with error */
+        } while (!last);
+    }
+    return err;
+}
+
 int puff(unsigned char *dest,           /* pointer to destination pointer */
          unsigned long *destlen,        /* amount of output space */
          const unsigned char *source,   /* pointer to source data pointer */
          unsigned long *sourcelen)      /* amount of input available */
 {
     struct state s;             /* input/output state */
-    int last, type;             /* block information */
     int err;                    /* return value */
 
     /* initialize output state */
@@ -810,26 +877,11 @@ int puff(unsigned char *dest,           /* pointer to destination pointer */
     s.incnt = 0;
     s.bitbuf = 0;
     s.bitcnt = 0;
+    s.read = 0;
+    s.readctx = 0;
+    s.totalread = 0;
 
-    /* return if bits() or decode() tries to read past available input */
-    if (setjmp(s.env) != 0)             /* if came back here via longjmp() */
-        err = 2;                        /* then skip do-loop, return error */
-    else {
-        /* process blocks until last block or error */
-        do {
-            last = bits(&s, 1);         /* one if last block */
-            type = bits(&s, 2);         /* block type 0..3 */
-            err = type == 0 ?
-                    stored(&s) :
-                    (type == 1 ?
-                        fixed(&s) :
-                        (type == 2 ?
-                            dynamic(&s) :
-                            -1));       /* type == 3, invalid */
-            if (err != 0)
-                break;                  /* return with error */
-        } while (!last);
-    }
+    err = puff_run(&s);
 
     /* update the lengths and return */
     if (err <= 0) {
@@ -838,3 +890,30 @@ int puff(unsigned char *dest,           /* pointer to destination pointer */
     }
     return err;
 }
+
+int puff_stream(unsigned char *dest, unsigned long *destlen,
+                puff_read_fn read, void *ctx)
+{
+    struct state s;
+
+    s.out = dest;
+    s.outlen = *destlen;
+    s.outcnt = 0;
+    s.in = s.inbuf;
+    s.inlen = 0;
+    s.incnt = 0;
+    s.bitbuf = 0;
+    s.bitcnt = 0;
+    s.read = read;
+    s.readctx = ctx;
+    s.totalread = 0;
+
+    if (fill(&s, 1) != 0)
+        return 2;
+
+    int err = puff_run(&s);
+    if (err <= 0)
+        *destlen = s.outcnt;
+    return err;
+}
+

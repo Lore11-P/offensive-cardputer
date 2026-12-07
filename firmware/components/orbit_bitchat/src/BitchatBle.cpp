@@ -632,6 +632,17 @@ void handleConnect(const struct ble_gap_event* event) {
              static_cast<unsigned>(desc.conn_itvl),
              static_cast<unsigned>(desc.conn_latency),
              static_cast<unsigned>(desc.supervision_timeout));
+    if (!central) {
+        // A 7.5 ms central (Windows) delivers image fragments in bursts that
+        // overflow the RX ring; ask for 30 ms like iOS.
+        struct ble_gap_upd_params params = {};
+        params.itvl_min = 24;
+        params.itvl_max = 24;
+        params.latency = 0;
+        params.supervision_timeout = 400;
+        const int urc = ble_gap_update_params(connHandle, &params);
+        ESP_LOGI(kTag, "conn update rc=%d", urc);
+    }
     if (central) {
         const int rc = ble_gattc_exchange_mtu(connHandle, onMtu, nullptr);
         if (rc != 0) {

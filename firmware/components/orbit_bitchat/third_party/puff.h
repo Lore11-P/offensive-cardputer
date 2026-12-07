@@ -33,3 +33,9 @@ int puff(unsigned char *dest,           /* pointer to destination pointer */
          unsigned long *destlen,        /* amount of output space */
          const unsigned char *source,   /* pointer to source data pointer */
          unsigned long *sourcelen);     /* amount of input available */
+
+/* OrbitOS addition: inflate with input pulled from a reader (file/flash).
+   `read` returns >0 bytes, 0 at end of input, <0 on error. */
+typedef int (*puff_read_fn)(void *ctx, unsigned char *buf, int len);
+int puff_stream(unsigned char *dest, unsigned long *destlen,
+                puff_read_fn read, void *ctx);
