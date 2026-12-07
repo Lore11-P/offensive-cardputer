@@ -48,6 +48,7 @@ struct DiagFrame {
 DiagFrame g_diag[kDiagSlots];
 volatile size_t g_diagHead = 0;
 volatile size_t g_diagTail = 0;
+volatile size_t g_diagDropped = 0;
 
 // Callback del task NimBLE: copia e basta, il parsing gira nel main task.
 void diagRx(const uint8_t* data, size_t len) {
@@ -59,6 +60,7 @@ void diagRx(const uint8_t* data, size_t len) {
     std::memcpy(g_diag[slot].data, data, len);
     if (g_diagHead - g_diagTail >= kDiagSlots) {
         ++g_diagTail;
+        ++g_diagDropped;
     }
     ++g_diagHead;
 }
@@ -90,13 +92,13 @@ static void bitchatDiag() {
     bool sentMessage = false;
     uint32_t nextAnnounce = 0;
     uint32_t nextStatus = 0;
+    uint16_t fragAccepted = 0;
     for (int tick = 0; tick < 60000; ++tick) {  // ~600 s con delay(10)
         while (g_diagTail != g_diagHead) {
             DiagFrame frame;
             const size_t slot = g_diagTail % kDiagSlots;
             frame = g_diag[slot];
             ++g_diagTail;
-            ESP_LOGI(TAG, "BITCHAT rx %u byte", static_cast<unsigned>(frame.len));
             orbit_bitchat::Incoming in;
             if (!orbit_bitchat::parseIncoming(frame.data, frame.len, &in)) {
                 ESP_LOGW(TAG,
@@ -106,7 +108,12 @@ static void bitchatDiag() {
                 continue;
             }
             if (in.isFragment) {
-                orbit_bitchat::imageAcceptFragment(in);
+                if (orbit_bitchat::imageAcceptFragment(in)) {
+                    ++fragAccepted;
+                    if ((fragAccepted & 7u) == 0) {
+                        ESP_LOGI(TAG, "BITCHAT frag %u", fragAccepted);
+                    }
+                }
                 continue;
             }
             if (in.isAnnounce) {
@@ -130,6 +137,7 @@ static void bitchatDiag() {
             orbit_bitchat::imageReset();
             g_diagHead = 0;
             g_diagTail = 0;
+            fragAccepted = 0;
             orbit_bitchat::transportSetPeerId(identity.peerId);
             if (!orbit_bitchat::transportStart(diagRx)) {
                 ESP_LOGW(TAG, "BITCHAT radio restart failed");
@@ -161,9 +169,10 @@ static void bitchatDiag() {
         }
         if (static_cast<int32_t>(now - nextStatus) >= 0) {
             nextStatus = now + 5000;
-            ESP_LOGI(TAG, "BITCHAT status peers=%d sub=%d synced=%d",
+            ESP_LOGI(TAG, "BITCHAT status peers=%d sub=%d synced=%d drop=%u frag=%u",
                      orbit_bitchat::transportPeerCount(),
-                     orbit_bitchat::transportHasSubscriber() ? 1 : 0, synced ? 1 : 0);
+                     orbit_bitchat::transportHasSubscriber() ? 1 : 0, synced ? 1 : 0,
+                     static_cast<unsigned>(g_diagDropped), fragAccepted);
         }
         delay(10);
     }

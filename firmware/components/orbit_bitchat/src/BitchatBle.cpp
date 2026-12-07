@@ -381,7 +381,9 @@ int gattAccess(uint16_t conn_handle, uint16_t attr_handle,
                 ESP_LOGW(kTag, "write scartata: %u byte", static_cast<unsigned>(len));
                 return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
             }
-            ESP_LOGI(kTag, "write 0x%04x %u byte", conn_handle,
+            // Logging every 504-byte write on the NimBLE host task costs ~4 ms
+            // per packet and stalls the RX path during image bursts.
+            ESP_LOGD(kTag, "write 0x%04x %u byte", conn_handle,
                      static_cast<unsigned>(len));
             if (os_mbuf_copydata(ctxt->om, 0, len, g_rxBuf) != 0) {
                 return BLE_ATT_ERR_UNLIKELY;

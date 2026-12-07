@@ -15,7 +15,7 @@ $py = 'C:\Users\utente\.espressif\python_env\idf5.4_py3.12_env\Scripts\python.ex
 $esptool = 'C:\Users\utente\esp\esp-idf-v5.4\components\esptool_py\esptool\esptool.py'
 
 & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'idf.ps1') `
-    -DORBIT_DIAG_SELFTEST=OFF build
+    -DORBIT_DIAG_SELFTEST=OFF -DORBIT_DIAG_BITCHAT=OFF build
 if ($LASTEXITCODE -ne 0) { throw "build fallita" }
 
 & $py (Join-Path $PSScriptRoot 'patch_raw_tx.py') `
