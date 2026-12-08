@@ -12,12 +12,6 @@ Versione applicativa **3.0.0**.
 > per un altro access point è reato in Italia e in molti altri Paesi.
 > Dettagli in `docs/AVVISO-LEGALE.md`.
 
-## Screenshot
-
-[![Riepilogo test BitChat: foto ricevute e salvate su SD](docs/screenshots/bitchat-photos-summary.png)](docs/screenshots/bitchat-photos-test.png)
-
-BitChat: 41.528 B (89/89 frammenti, `drop=0`) e 17.666 B (38/38) ricevute, salvate in `/sd/photos` e aperte dal browser SD. Clicca l'immagine per il log COM5 completo.
-
 ## Funzioni
 
 - **Home e UI**: carosello a icone, sette temi, rotazione, batteria reale,
