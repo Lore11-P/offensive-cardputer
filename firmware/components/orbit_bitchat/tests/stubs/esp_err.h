@@ -1,6 +1,6 @@
 #pragma once
-// Host stub: enough of the ESP error surface for BitchatProtocol.cpp to compile
-// outside ESP-IDF. Only the symbols that file actually touches are declared.
+
+
 
 #include <stdint.h>
 

@@ -19,52 +19,52 @@ namespace hid {
 namespace {
 
 constexpr uint8_t kShift = 0x02;
-constexpr uint8_t kAltGr = 0x40;  // tasto Alt di destra
-// Ritmo minimo tra due report HID: un host a 15-30 ms di connection interval
-// non regge i ~222 report/s del vecchio press+release a 9 ms.
+constexpr uint8_t kAltGr = 0x40;  
+
+
 constexpr uint32_t kReportGapMs = 15;
 
-// Report Map HID: tastiera boot (8 byte) con Report ID 1 + LED output.
+
 const uint8_t kReportMap[] = {
-    0x05, 0x01,        // Usage Page (Generic Desktop)
-    0x09, 0x06,        // Usage (Keyboard)
-    0xA1, 0x01,        // Collection (Application)
-    0x85, 0x01,        //   Report ID (1)
-    0x05, 0x07,        //   Usage Page (Key Codes)
-    0x19, 0xE0,        //   Usage Minimum (224)
-    0x29, 0xE7,        //   Usage Maximum (231)
-    0x15, 0x00,        //   Logical Minimum (0)
-    0x25, 0x01,        //   Logical Maximum (1)
-    0x75, 0x01,        //   Report Size (1)
-    0x95, 0x08,        //   Report Count (8)
-    0x81, 0x02,        //   Input (Data, Variable, Absolute): modificatori
-    0x95, 0x01,        //   Report Count (1)
-    0x75, 0x08,        //   Report Size (8)
-    0x81, 0x01,        //   Input (Constant): byte riservato
-    0x95, 0x05,        //   Report Count (5)
-    0x75, 0x01,        //   Report Size (1)
-    0x05, 0x08,        //   Usage Page (LEDs)
-    0x19, 0x01,        //   Usage Minimum (1)
-    0x29, 0x05,        //   Usage Maximum (5)
-    0x91, 0x02,        //   Output (Data, Variable, Absolute): LED
-    0x95, 0x01,        //   Report Count (1)
-    0x75, 0x03,        //   Report Size (3)
-    0x91, 0x01,        //   Output (Constant): padding LED
-    0x95, 0x06,        //   Report Count (6)
-    0x75, 0x08,        //   Report Size (8)
-    0x15, 0x00,        //   Logical Minimum (0)
-    0x25, 0x65,        //   Logical Maximum (101)
-    0x05, 0x07,        //   Usage Page (Key Codes)
-    0x19, 0x00,        //   Usage Minimum (0)
-    0x29, 0x65,        //   Usage Maximum (101)
-    0x81, 0x00,        //   Input (Data, Array): 6 tasti
-    0xC0               // End Collection
+    0x05, 0x01,        
+    0x09, 0x06,        
+    0xA1, 0x01,        
+    0x85, 0x01,        
+    0x05, 0x07,        
+    0x19, 0xE0,        
+    0x29, 0xE7,        
+    0x15, 0x00,        
+    0x25, 0x01,        
+    0x75, 0x01,        
+    0x95, 0x08,        
+    0x81, 0x02,        
+    0x95, 0x01,        
+    0x75, 0x08,        
+    0x81, 0x01,        
+    0x95, 0x05,        
+    0x75, 0x01,        
+    0x05, 0x08,        
+    0x19, 0x01,        
+    0x29, 0x05,        
+    0x91, 0x02,        
+    0x95, 0x01,        
+    0x75, 0x03,        
+    0x91, 0x01,        
+    0x95, 0x06,        
+    0x75, 0x08,        
+    0x15, 0x00,        
+    0x25, 0x65,        
+    0x05, 0x07,        
+    0x19, 0x00,        
+    0x29, 0x65,        
+    0x81, 0x00,        
+    0xC0               
 };
 
 constexpr uint32_t kMinFreeHeap = 32 * 1024;
 constexpr uint16_t kNoHandle = 0xFFFF;
-// Just Works + conferma esplicita sulla Cardputer: non richiediamo MITM.
-// Portare a true per pretendere anche sec_state.authenticated.
+
+
 constexpr bool kRequireAuthenticated = false;
 
 bool g_begun = false;
@@ -89,8 +89,8 @@ volatile uint32_t g_reportDrops = 0;
 Layout g_layout = Layout::It;
 bool g_layoutLoaded = false;
 
-// Un solo central autorizzato: il primo che si connette. Gli altri vengono
-// disconnessi subito. L'autorizzazione e' esplicita sulla Cardputer.
+
+
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer* server, ble_gap_conn_desc* desc) override {
         if (server == nullptr || desc == nullptr) {
@@ -195,8 +195,8 @@ class OutputCallbacks : public NimBLECharacteristicCallbacks {
     }
 };
 
-// Protocol Mode: 0x00 = Boot Protocol, 0x01 = Report Protocol.
-// In boot protocol si usa solo 0x2A22, mai 0x2A4D e 0x2A22 insieme.
+
+
 class ProtocolCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* characteristic) override {
         if (characteristic == nullptr) {
@@ -236,11 +236,11 @@ bool bootInputSubscribed() {
     return g_bootInput != nullptr && g_bootInput->getSubscribedCount() > 0;
 }
 
-// Notifica una sola caratteristica, solo se sottoscritta e solo su un link
-// cifrato e autorizzato. 0x2A22 esiste solo in Boot Protocol.
-//
-// NimBLECharacteristic::notify() e' void e scarta in silenzio: qui si usa la
-// chiamata di basso livello per sapere se il report e' stato accodato.
+
+
+
+
+
 bool notifyReport(NimBLECharacteristic* characteristic, uint16_t connHandle,
                   const uint8_t report[8]) {
     if (characteristic == nullptr || connHandle == kNoHandle ||
@@ -257,7 +257,7 @@ bool notifyReport(NimBLECharacteristic* characteristic, uint16_t connHandle,
         ++g_reportDrops;
         return false;
     }
-    // Il mbuf viene consumato dalla chiamata in ogni caso.
+    
     const int rc = ble_gatts_notify_custom(connHandle, characteristic->getHandle(), om);
     if (rc != 0) {
         if (g_reportDrops == 0) {
@@ -351,7 +351,7 @@ bool mapAscii(uint8_t c, Layout layout, uint8_t& usage, uint8_t& mods) {
         }
     }
 
-    // Layout italiano (tasti fisici del PC configurato in italiano).
+    
     switch (c) {
         case ' ': usage = 0x2C; return true;
         case '!': usage = 0x1E; mods = kShift; return true;
@@ -391,17 +391,17 @@ bool mapAscii(uint8_t c, Layout layout, uint8_t& usage, uint8_t& mods) {
 bool mapItAccent(uint32_t codepoint, uint8_t& usage, uint8_t& mods) {
     mods = 0;
     switch (codepoint) {
-        case 0x00E0: usage = 0x34; return true;             // a con accento grave
-        case 0x00E8: usage = 0x2F; return true;             // e grave
-        case 0x00E9: usage = 0x2F; mods = kShift; return true;  // e acuta
-        case 0x00EC: usage = 0x2E; return true;             // i grave
-        case 0x00F2: usage = 0x33; return true;             // o grave
-        case 0x00F9: usage = 0x31; return true;             // u grave
-        case 0x00E7: usage = 0x33; mods = kShift; return true;  // c cediglia
-        case 0x00A7: usage = 0x31; mods = kShift; return true;  // section
-        case 0x00B0: usage = 0x34; mods = kShift; return true;  // grado
-        case 0x00A3: usage = 0x20; mods = kShift; return true;  // sterlina
-        case 0x20AC: usage = 0x08; mods = kAltGr; return true;  // euro
+        case 0x00E0: usage = 0x34; return true;             
+        case 0x00E8: usage = 0x2F; return true;             
+        case 0x00E9: usage = 0x2F; mods = kShift; return true;  
+        case 0x00EC: usage = 0x2E; return true;             
+        case 0x00F2: usage = 0x33; return true;             
+        case 0x00F9: usage = 0x31; return true;             
+        case 0x00E7: usage = 0x33; mods = kShift; return true;  
+        case 0x00A7: usage = 0x31; mods = kShift; return true;  
+        case 0x00B0: usage = 0x34; mods = kShift; return true;  
+        case 0x00A3: usage = 0x20; mods = kShift; return true;  
+        case 0x20AC: usage = 0x08; mods = kAltGr; return true;  
         default: return false;
     }
 }
@@ -444,7 +444,7 @@ void cleanup() {
     g_bootInput = nullptr;
     g_output = nullptr;
     g_bootOutput = nullptr;
-    delete g_hid;  // i servizi appartengono al server, liberato da deinit(true)
+    delete g_hid;  
     g_hid = nullptr;
     portENTER_CRITICAL(&g_peerMux);
     g_connected = false;
@@ -458,8 +458,8 @@ void cleanup() {
     g_begun = false;
 }
 
-// True se un modulo precedente (Chat, BLE+, Radar) ha lasciato un host
-// connesso. In quel caso deinit ucciderebbe una sessione legittima.
+
+
 bool otherHostConnected() {
     NimBLEServer* server = NimBLEDevice::getServer();
     if (server != nullptr && server->getConnectedCount() > 0) {
@@ -478,7 +478,7 @@ bool otherHostConnected() {
     return false;
 }
 
-}  // namespace
+}  
 
 StartError lastError() {
     return g_lastError;
@@ -491,9 +491,9 @@ bool begin(const std::string& name) {
     g_lastError = StartError::None;
     loadLayout();
 
-    // Lo stack puo' essere gia' attivo (Chat, BLE, Radar). Se un host e'
-    // connesso non lo tocciamo: chiuderebbe una sessione legittima. Senza
-    // peer lo fermiamo e lo ricreiamo in modo esclusivo col nostro nome.
+    
+    
+    
     if (NimBLEDevice::getInitialized()) {
         if (otherHostConnected()) {
             g_lastError = StartError::PeerConnected;
@@ -525,8 +525,8 @@ bool begin(const std::string& name) {
     }
     NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_PUBLIC, false);
     NimBLEDevice::setSecurityAuth(true, false, true);
-    // Just Works: l'autorizzazione vera e' la conferma esplicita sulla
-    // Cardputer, dopo il controllo dell'indirizzo del central.
+    
+    
     NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
 
     NimBLEServer* server = NimBLEDevice::createServer();
@@ -640,8 +640,8 @@ bool authorized() {
 }
 
 bool subscribed() {
-    // Solo il report input 0x2A4D: il boot input 0x2A22 non rende la
-    // sessione pronta.
+    
+    
     return g_begun && inputSubscribed();
 }
 
@@ -688,7 +688,7 @@ bool peerIdentity(PeerIdentity& out) {
     if (!up) {
         return false;
     }
-    // Fuori dalla sezione critica: std::string puo' allocare.
+    
     out.address.assign(buffer);
     return true;
 }
@@ -699,9 +699,9 @@ bool authorizePeer(uint16_t expectedHandle, const std::string& expectedAddress) 
     }
     bool ok = false;
     portENTER_CRITICAL(&g_peerMux);
-    // Confronto sotto lo stesso mutex che onConnect/onDisconnect usano per
-    // aggiornare handle e indirizzo: il peer confermato deve essere ancora
-    // quello collegato e cifrato.
+    
+    
+    
     if (expectedHandle != kNoHandle && g_peerHandle == expectedHandle &&
         std::strcmp(g_peerAddress, expectedAddress.c_str()) == 0 && g_connected &&
         g_secure) {
@@ -787,7 +787,7 @@ bool tapUsage(uint8_t usage, uint8_t mods, uint32_t holdMs) {
     if (!sendReport(release)) {
         return false;
     }
-    // Conta solo il tasto i cui due report sono stati accodati davvero.
+    
     ++g_sentKeys;
     return true;
 }
@@ -880,7 +880,7 @@ void releaseAll() {
     sendReport(release);
 }
 
-}  // namespace hid
-}  // namespace blehid
+}  
+}  
 
-#endif  // ENABLE_MODULE_BLEHID
+#endif  

@@ -22,8 +22,8 @@ constexpr int kPlanetR = 18;
 constexpr int kMaxHp = 5;
 constexpr int kMaxAsteroids = 14;
 constexpr int kMaxBullets = 10;
-constexpr float kTurnSpeed = 3.2f;      // rad/s
-constexpr float kBulletSpeed = 200.0f;  // px/s
+constexpr float kTurnSpeed = 3.2f;      
+constexpr float kBulletSpeed = 200.0f;  
 constexpr uint32_t kFireCooldownMs = 200;
 constexpr uint32_t kWaveMs = 20000;
 
@@ -78,7 +78,7 @@ void spawnAsteroid(Asteroid* rocks, int wave) {
     Asteroid& a = rocks[slot];
     a.r = static_cast<float>(4 + esp_random() % 5);
 
-    // Punto di partenza sul bordo, appena dentro lo schermo.
+    
     const int edge = static_cast<int>(esp_random() % 4);
     if (edge == 0) {
         a.x = rndRange(a.r, w - a.r);
@@ -94,8 +94,8 @@ void spawnAsteroid(Asteroid* rocks, int wave) {
         a.y = rndRange(kHudH + a.r, h - a.r);
     }
 
-    // Direzione verso il pianeta con un piccolo scarto, cosi' non arriva
-    // sempre esattamente al centro.
+    
+    
     const float dx = planetX() + rndRange(-16.0f, 16.0f) - a.x;
     const float dy = planetY() + rndRange(-16.0f, 16.0f) - a.y;
     const float len = std::max(1.0f, sqrtf(dx * dx + dy * dy));
@@ -137,7 +137,7 @@ void drawScene(const Asteroid* rocks, const Bullet* shots, float angle, int hp, 
         if (!a.alive) {
             continue;
         }
-        // I sassi grossi (2 colpi) restano piu' chiari.
+        
         display::g().fillCircle(static_cast<int>(a.x), static_cast<int>(a.y),
                                 static_cast<int>(a.r),
                                 a.hits > 1 ? display::kText : display::kTextDim);
@@ -177,7 +177,7 @@ void drawOverlay(uint32_t score, uint32_t best) {
     display::textCentered(y + 47, kHint, display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runOrbital() {
     const uint32_t best = scores::best("orbital");
@@ -233,7 +233,7 @@ void runOrbital() {
             if (navigation::pressed('/')) {
                 angle += kTurnSpeed * dt;
             }
-            // Un tocco breve puo' cadere tra due frame: l'evento lo recupera.
+            
             if (ev.type == navigation::Event::Left) {
                 angle -= 0.15f;
             } else if (ev.type == navigation::Event::Right) {
@@ -266,7 +266,7 @@ void runOrbital() {
                 lastSpawn = now;
             }
 
-            // Proiettili: avanzano, escono dallo schermo o colpiscono un sasso.
+            
             for (int i = 0; i < kMaxBullets; ++i) {
                 Bullet& b = shots[i];
                 if (!b.alive) {
@@ -299,7 +299,7 @@ void runOrbital() {
                 }
             }
 
-            // Asteroidi: avanzano verso il pianeta e tolgono 1 HP all'impatto.
+            
             for (int i = 0; i < kMaxAsteroids && !dead; ++i) {
                 Asteroid& a = rocks[i];
                 if (!a.alive) {
@@ -334,6 +334,6 @@ void runOrbital() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

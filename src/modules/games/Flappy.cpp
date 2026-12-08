@@ -59,7 +59,7 @@ void drawBird(float y, float vy) {
     d.fillTriangle(x + 5, iy, x + 10, iy + 1, x + 5, iy + 3, display::kNeoRed);
 }
 
-}  // namespace
+}  
 
 void runFlappy() {
     uint32_t best = scores::best("flappy");
@@ -230,6 +230,6 @@ void runFlappy() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

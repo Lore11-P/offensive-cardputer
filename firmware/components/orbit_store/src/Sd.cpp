@@ -32,10 +32,10 @@ bool s_bus_ready = false;
 uint8_t s_max_files = 0;
 sdmmc_card_t* s_card = nullptr;
 
-// esp_vfs_fat_sdspi_mount() removes its SPI device on every failure
-// (sdspi_host_remove_device) but leaves SPI2 initialized. A retry must free the
-// bus first, otherwise spi_bus_initialize() returns ESP_ERR_INVALID_STATE and
-// every later mount fails until reboot.
+
+
+
+
 bool busInit() {
     if (s_bus_ready) {
         return true;
@@ -77,7 +77,7 @@ esp_err_t mountOnce(uint8_t maxFiles, sdmmc_card_t** cardOut) {
     return esp_vfs_fat_sdspi_mount("/sd", &host, &slot, &mount, cardOut);
 }
 
-}  // namespace
+}  
 
 bool mountSd(uint8_t maxFiles) {
     if (maxFiles == 0) {
@@ -87,7 +87,7 @@ bool mountSd(uint8_t maxFiles) {
         if (maxFiles <= s_max_files) {
             return true;
         }
-        // A caller needs more file slots than this mount has: remount.
+        
         unmountSd();
     }
     if (!busInit()) {
@@ -96,9 +96,9 @@ bool mountSd(uint8_t maxFiles) {
     sdmmc_card_t* card = nullptr;
     esp_err_t err = mountOnce(maxFiles, &card);
     if (err == ESP_ERR_NO_MEM && maxFiles > 1) {
-        // The VFS context is one ff_memalloc of 8,832 + maxFiles * 4,136 B:
-        // 33,648 B with 6 slots, 12,968 B with 1. 33,648 cannot fit the
-        // 32,400 B block an 8bpp framebuffer leaves free, so retry smaller.
+        
+        
+        
         ESP_LOGW(kTag, "VFS %u file non allocabile, riprovo con 1",
                  static_cast<unsigned>(maxFiles));
         freeBus();
@@ -128,7 +128,7 @@ bool unmountSd() {
     if (!s_mounted) {
         return false;
     }
-    // Same order as the IDF sdspi example: unmount the card, then the bus.
+    
     const esp_err_t err = esp_vfs_fat_sdcard_unmount("/sd", s_card);
     s_card = nullptr;
     s_max_files = 0;
@@ -150,8 +150,8 @@ bool mountLittleFs() {
     esp_vfs_littlefs_conf_t conf = {};
     conf.base_path = "/littlefs";
     conf.partition_label = "spiffs";
-    // Mai formattare in automatico: la LittleFS contiene i dati 2.x.
-    // La vecchia immagine e' salvata in backup/2026-11-26-pre-idf/littlefs.bin.
+    
+    
     conf.format_if_mount_failed = false;
     conf.dont_mount = false;
     const esp_err_t err = esp_vfs_littlefs_register(&conf);
@@ -196,4 +196,4 @@ std::vector<std::string> installedGames() {
     return names;
 }
 
-}  // namespace orbit_store
+}  

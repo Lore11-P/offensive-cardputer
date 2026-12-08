@@ -34,8 +34,8 @@ constexpr size_t kMaxSearchResults = 40;
 constexpr size_t kPerCategoryResults = 8;
 constexpr size_t kPerBrandResults = 3;
 constexpr uint32_t kJammerDurationMs = 30000;
-// Sotto questa soglia il parsing (file 16 KB + raw 16 KB + menu) rischia di
-// fallire: meglio un messaggio che un abort del firmware.
+
+
 constexpr uint32_t kMinParseHeap = 56 * 1024;
 
 bool g_sdMounted = false;
@@ -142,8 +142,8 @@ std::vector<std::string> mountedRoots() {
     return roots;
 }
 
-// Le enumerazioni su SD possono durare piu' del timeout del task watchdog:
-// cede la CPU ogni tanto senza cambiare il risultato.
+
+
 void cooperativeYield(size_t& counter) {
     if ((++counter % 8) == 0) {
         delay(1);
@@ -341,7 +341,7 @@ std::vector<Remote> listRemotes(const Category& category,
     for (const std::string& root : mountedRoots()) {
         const std::string ir = root + "/ir";
         collect(ir + "/" + category.dir + "/" + brand.name);
-        // Il vecchio albero piatto /ir/<marca> resta visibile dentro TV.
+        
         if (category.label == "TV") {
             collect(ir + "/" + brand.name);
         }
@@ -890,7 +890,7 @@ void runJammer() {
     }
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     mountRoots();
@@ -914,4 +914,4 @@ void runMenu() {
     releaseTx();
 }
 
-}  // namespace orbit_ir
+}  

@@ -84,7 +84,7 @@ KeyState sample() {
     return state;
 }
 
-}  // namespace
+}  
 
 void begin() {
     if (!orbit_hal::keyboardBegin()) {
@@ -144,4 +144,4 @@ void waitRelease() {
     }
 }
 
-}  // namespace navigation
+}  

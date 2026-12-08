@@ -65,8 +65,8 @@ std::string formatSize(size_t size) {
   return buffer;
 }
 
-// Elenca /captures. Se la SD e' montata ha priorita'; se non contiene file
-// utili si ripiega su LittleFS.
+
+
 bool collectCaptures(std::vector<CaptureItem>& items, bool includePcap, bool includeHc,
                      bool& preferSD) {
   items.clear();
@@ -427,9 +427,9 @@ void browseFile(const std::string& path, const std::string& name, bool preferSD)
     return;
   }
 
-  // Solo gli offset: i frame vengono riletti quando servono al disegno.
-  // La riserva e' proporzionale al file (minimo 16 byte per record) e non
-  // supera il limite dell'indice, per non occupare 80 KB sui file piccoli.
+  
+  
+  
   std::vector<uint32_t> offsets;
   size_t estimate = reader.fileSize() / 16 + 1;
   if (estimate > pc::kMaxIndexFrames) {
@@ -754,7 +754,7 @@ void deleteHc() {
               {ok ? ">File eliminato." : "!Eliminazione non riuscita."}, "Capture");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
   if (!storage::hasSD() && !storage::hasLittleFS()) {
@@ -771,6 +771,6 @@ void runMenu() {
   menu.run(true);
 }
 
-}  // namespace pcaptools_ui
+}  
 
-#endif  // ENABLE_MODULE_PCAPTOOLS
+#endif  

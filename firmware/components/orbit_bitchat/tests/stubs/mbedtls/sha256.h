@@ -1,6 +1,6 @@
 #pragma once
-// Host stub: SHA-256, implemented in protocol_host.cpp and self-checked there
-// against the NIST "abc" / "" digests before any test relies on it.
+
+
 
 #include <stddef.h>
 

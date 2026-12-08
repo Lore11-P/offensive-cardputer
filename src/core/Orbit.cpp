@@ -39,7 +39,7 @@ inline uint16_t pack(int r, int g, int b) {
     return static_cast<uint16_t>((r << 11) | (g << 5) | b);
 }
 
-}  // namespace
+}  
 
 const uint8_t kBayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
@@ -58,8 +58,8 @@ uint16_t blend(uint16_t a, uint16_t b, uint8_t t) {
 
 namespace {
 
-// Riga di appoggio per il dithering: una pushImage per riga invece di
-// centinaia di HLine. Buffer statico, nessuna allocazione per frame.
+
+
 constexpr int kRowMax = 240;
 uint16_t s_row[kRowMax];
 
@@ -70,16 +70,16 @@ void ditherSpan(lgfx::LGFXBase& d, int x, int y, int w, int level, uint16_t a, u
         for (int i = 0; i < chunk; ++i) {
             s_row[i] = (bayer(x + done + i, y) < level) ? b : a;
         }
-        // Il cast forza M5GFX a convertire da RGB565 nativo al depth reale
-        // della destinazione: il template pushImage(uint16_t*) assume invece
-        // un buffer gia' in ordine pannello (swap565) e invertirebbe i byte.
+        
+        
+        
         d.pushImage(x + done, y, chunk, 1,
                     reinterpret_cast<const lgfx::rgb565_t*>(s_row));
         done += chunk;
     }
 }
 
-}  // namespace
+}  
 
 void ditherRect(int x, int y, int w, int h, uint16_t a, uint16_t b, int level) {
     if (level <= 0) {
@@ -138,9 +138,9 @@ void sky(int x, int y, int w, int h, uint32_t seed) {
 
 namespace {
 
-// Il pianeta e' statico per tema/raggio/posizione: il carosello lo ridisegna
-// a ogni frame, quindi si rasterizza una volta in una sprite con sfondo
-// trasparente. r>32 (splash) resta procedurale per non allocare 12 KB.
+
+
+
 constexpr uint16_t kPlanetTransparent = 0x0000;
 constexpr int kPlanetCacheMaxR = 32;
 
@@ -155,8 +155,8 @@ int s_planetLy = 0;
 bool s_planetCity = false;
 uint8_t s_planetTheme = 0;
 
-// noinline: evita due copie della rasterizzazione (una per la cache, una per
-// il fallback) e tiene il binario piu' piccolo.
+
+
 __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int r, float lightX,
                                           float lightY, bool cityLights, int phaseX, int phaseY) {
     const uint16_t base[5] = {display::C(display::T_pl0), display::C(display::T_pl1),
@@ -165,7 +165,7 @@ __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int
     const uint16_t city = display::C(display::T_city);
     const uint16_t atm = display::C(display::T_atm);
     const float r2 = static_cast<float>(r * r);
-    // Luce normalizzata: punta verso la sorgente (in alto a sinistra).
+    
     const float lx = lightX < -0.99f ? -0.99f : (lightX > 0.99f ? 0.99f : lightX);
     const float ly = lightY < -0.99f ? -0.99f : (lightY > 0.99f ? 0.99f : lightY);
 
@@ -176,17 +176,17 @@ __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int
             if (dist > r) {
                 continue;
             }
-            // Illuminazione sferica: prodotto scalare tra normale e luce.
+            
             const float nx = static_cast<float>(dx) / r;
             const float ny = static_cast<float>(dy) / r;
-            const float lambert = nx * lx + ny * ly;  // -1..1
+            const float lambert = nx * lx + ny * ly;  
             float lit = (lambert + 0.55f) / 1.55f;
             if (lit < 0.0f) lit = 0.0f;
             if (lit > 1.0f) lit = 1.0f;
-            // Fasce del gigante gassoso: modulano la luminosità.
+            
             const float bands = sinf(ny * 6.0f + 0.6f);
             float v = 0.10f + 0.90f * lit + 0.055f * bands;
-            // Limb darkening: il bordo perde luce.
+            
             const float limb = dist / static_cast<float>(r);
             if (limb > 0.86f) {
                 v -= (limb - 0.86f) * 0.55f;
@@ -201,11 +201,11 @@ __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int
                     static_cast<int>(frac * 16.0f)) {
                 c = base[idx + 1];
             }
-            // Bordo: riflesso atmosferico sul lato illuminato, silhouettes sul lato buio.
+            
             if (dist > r - 1.3f) {
                 c = (lambert > 0.0f) ? blend(base[4], atm, 105) : base[0];
             }
-            // Luci delle citta' sul terminatore notturno.
+            
             if (cityLights && lambert < -0.15f && idx <= 2) {
                 const uint32_t hsh = hash32(static_cast<uint32_t>((phaseX + dx) * 73856093) ^
                                             static_cast<uint32_t>((phaseY + dy) * 19349663));
@@ -216,7 +216,7 @@ __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int
             d.drawPixel(cx + dx, cy + dy, c);
         }
     }
-    // Atmosfera: due anelli con dither.
+    
     const uint16_t bg = display::C(display::T_bg2);
     for (int a = 0; a < 360; a += 2) {
         const float rad = a * 0.0174533f;
@@ -230,7 +230,7 @@ __attribute__((noinline)) void planetInto(lgfx::LGFXBase& d, int cx, int cy, int
     }
 }
 
-// Costruisce/riusa la cache. false = disegno procedurale.
+
 bool preparePlanetCache(int cx, int cy, int r, float lightX, float lightY, bool cityLights) {
     if (r > kPlanetCacheMaxR) {
         return false;
@@ -244,8 +244,8 @@ bool preparePlanetCache(int cx, int cy, int r, float lightX, float lightY, bool 
         return s_planetReady;
     }
 
-    // La sprite precedente non e' piu' in lettura: il blit usa pushImage
-    // sincrono, quindi liberarla non rischia DMA in volo.
+    
+    
     s_planetCanvas.deleteSprite();
     const int side = 2 * r + 7;
     s_planetCanvas.setColorDepth(16);
@@ -263,7 +263,7 @@ bool preparePlanetCache(int cx, int cy, int r, float lightX, float lightY, bool 
     }
     s_planetCanvas.fillSprite(kPlanetTransparent);
     planetInto(s_planetCanvas, side / 2, side / 2, r, lightX, lightY, cityLights, cx, cy);
-    // Lo sfondo deve restare trasparente: se un pixel coincide, niente cache.
+    
     const uint16_t* buf = static_cast<const uint16_t*>(s_planetCanvas.getBuffer());
     for (int i = 0; i < side * side; ++i) {
         if (buf[i] == kPlanetTransparent) {
@@ -275,7 +275,7 @@ bool preparePlanetCache(int cx, int cy, int r, float lightX, float lightY, bool 
     return true;
 }
 
-}  // namespace
+}  
 
 void planet(int cx, int cy, int r, float lightX, float lightY, bool cityLights) {
     if (r <= 1) {
@@ -341,7 +341,7 @@ void rocket(int x, int y, int size, float angle, bool flame, uint8_t frame) {
     pt(tail, halfW, trx, try_);
     d.fillTriangle(blx, bly, tlx, tly, trx, try_, shade);
     d.fillTriangle(blx, bly, trx, try_, brx, bry, shade);
-    // Pinne.
+    
     int flx, fly, frx, fry;
     pt(tail, -halfW * 2.0f, flx, fly);
     pt(tail, halfW * 2.0f, frx, fry);
@@ -349,7 +349,7 @@ void rocket(int x, int y, int size, float angle, bool flame, uint8_t frame) {
                    accent);
     d.fillTriangle(trx, try_, frx, fry, trx + static_cast<int>(dx * 2), try_ + static_cast<int>(dy * 2),
                    accent);
-    // Oblò.
+    
     int wx, wy;
     pt(-nose * 0.15f, 0, wx, wy);
     d.drawPixel(wx, wy, display::C(display::T_sec));
@@ -408,7 +408,7 @@ void radar(int cx, int cy, int radius, float angle, const int16_t* blips, int co
     d.drawFastHLine(cx - radius, cy, radius * 2 + 1, dim);
     d.drawFastVLine(cx, cy - radius, radius * 2 + 1, dim);
 
-    // Scia del raggio: quattro settori sempre più tenui.
+    
     for (int i = 0; i < 4; ++i) {
         const float a0 = angle - i * 0.16f;
         const uint16_t c = (i == 0) ? sweep : blend(sweep, display::C(display::T_sky0), 60 + i * 55);
@@ -424,7 +424,7 @@ void radar(int cx, int cy, int radius, float angle, const int16_t* blips, int co
     d.drawLine(cx, cy, sx, sy, sweep);
     d.fillCircle(cx, cy, 2, sweep);
 
-    // Blips: posizioni relative, pulsano in base al tempo.
+    
     for (int i = 0; i < count && i < 32; ++i) {
         const int bx = cx + blips[i * 2];
         const int by = cy + blips[i * 2 + 1];
@@ -444,4 +444,4 @@ void signalBars(int x, int y, int level, uint16_t color, uint16_t off) {
     }
 }
 
-}  // namespace orbit
+}  

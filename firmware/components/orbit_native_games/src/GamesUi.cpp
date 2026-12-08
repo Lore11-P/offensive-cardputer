@@ -20,5 +20,5 @@ bool waitRetry() {
     }
 }
 
-}  // namespace ui
-}  // namespace games
+}  
+}  

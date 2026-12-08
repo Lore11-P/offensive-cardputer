@@ -24,10 +24,10 @@ namespace {
 
 const char* TAG = "orbit_wren";
 
-// Stesso limite dello Store: oltre non e' un gioco.
+
 constexpr size_t kMaxGameBytes = 8192;
 
-// Preludio fisso: l'unica superficie che un gioco puo' usare.
+
 const char kPrelude[] =
     "class Game {\n"
     "  foreign static width\n"
@@ -92,7 +92,7 @@ void resetError() {
     g_errorLen = 0;
 }
 
-// Le firme Wren non tipizzano gli argomenti: valida prima di leggerli.
+
 double num(WrenVM* vm, int slot) {
     return wrenGetSlotType(vm, slot) == WREN_TYPE_NUM ? wrenGetSlotDouble(vm, slot) : 0.0;
 }
@@ -124,7 +124,7 @@ uint8_t channel(WrenVM* vm, int slot) {
     return v > 255.0 ? 255 : static_cast<uint8_t>(v);
 }
 
-// Stessa formula di M5GFX: RGB565 nativo del pannello.
+
 uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
     return static_cast<uint16_t>(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
 }
@@ -203,8 +203,8 @@ void gameFrame(WrenVM* vm) {
     g_select = ev.type == navigation::Event::Select;
 
     if (ev.type == navigation::Event::Back || navigation::backPressed() || g_exitRequested) {
-        // I giochi girano in un ciclo infinito: senza abort il ciclo non
-        // uscirebbe mai. Nessuna allocazione qui: l'heap puo' essere pieno.
+        
+        
         g_exitRequested = true;
         wrenSetSlotBool(vm, 0, false);
         wrenAbortFiber(vm, 0);
@@ -229,7 +229,7 @@ void gameRgb(WrenVM* vm) {
 }
 
 void gameBeep(WrenVM* vm) {
-    // Il codec potrebbe non essere inizializzato: beep() e' un no-op sicuro.
+    
     const int hz = static_cast<int>(num(vm, 1));
     const int ms = static_cast<int>(num(vm, 2));
     orbit_audio::beep(static_cast<uint16_t>(hz > 0 ? hz : 440),
@@ -271,7 +271,7 @@ WrenForeignMethodFn bindForeignMethod(WrenVM*, const char* module, const char* c
     return nullptr;
 }
 
-// Legge il gioco con fopen/fread: il path e' gia' VFS (es. "/sd/...").
+
 bool readGameText(const std::string& path, std::string* out) {
     FILE* file = fopen(path.c_str(), "rb");
     if (file == nullptr) {
@@ -304,8 +304,8 @@ bool runGameInner(const std::string& path) {
     ESP_LOGI(TAG, "start %s heap=%u", path.c_str(),
              static_cast<unsigned>(esp_get_free_heap_size()));
 
-    // Wren non ha un percorso di errore per l'OOM: una realloc a NULL diventa
-    // un fault. 116 KB = VM (~78 KB) + compilazione (~37 KB) + margine minimo.
+    
+    
     const uint32_t freeHeap = esp_get_free_heap_size();
     if (freeHeap < 116 * 1024) {
         ESP_LOGE(TAG, "memoria insufficiente: free=%uKB, servono 116KB",
@@ -376,10 +376,10 @@ void gameTask(void* arg) {
     vTaskDelete(nullptr);
 }
 
-}  // namespace
+}  
 
-// I giochi Wren assumono 240x135: se l'utente ha una rotazione portrait si
-// passa temporaneamente al primo landscape e si ripristina all'uscita.
+
+
 struct LandscapeGuard {
     uint8_t saved;
     LandscapeGuard() : saved(display::rotation()) {
@@ -401,14 +401,14 @@ struct LandscapeGuard {
 
 bool runGame(const std::string& path) {
     if (g_gameDone != nullptr) {
-        // Un gioco alla volta: la UI e' bloccante.
+        
         return false;
     }
     LandscapeGuard landscape;
 
-    // Il framebuffer 16bpp resta allocato: durante il gioco niente disegno
-    // diretto (flicker) e all'uscita la palette resta completa. Per far
-    // stare Wren si liberano audio, radio/netif e si usa uno stack contenuto.
+    
+    
+    
     orbit_audio::end();
     orbit_store::wifiShutdownDriver();
 
@@ -420,8 +420,8 @@ bool runGame(const std::string& path) {
 
     GameJob job;
     job.path = &path;
-    // Stack dedicato: il compilatore Wren e' ricorsivo e i 16 KB del task UI
-    // non bastano. 20 KB lasciano ~8 KB sul high-water misurato (~12 KB).
+    
+    
     if (xTaskCreatePinnedToCore(gameTask, "wren-game", 20 * 1024, &job, 1, nullptr, 1) !=
         pdPASS) {
         vSemaphoreDelete(g_gameDone);
@@ -437,4 +437,4 @@ bool runGame(const std::string& path) {
     return job.ok;
 }
 
-}  // namespace orbit_wren
+}  

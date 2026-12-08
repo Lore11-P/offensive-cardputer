@@ -1,13 +1,13 @@
-// ============================================================================
-//  Audio - microfono MEMS/ES8311, spettro FFT, registratore WAV e voice memo
-//
-//  Mic e speaker condividono BCLK/WS sull'ES8311: non possono stare accesi
-//  insieme. Ogni schermata apre solo il codec che le serve e l'uscita dal
-//  modulo restituisce sempre lo speaker a M5Unified.
-//
-//  Tutti i buffer sono statici (BSS), nessuna PSRAM: niente allocazioni nel
-//  loop di cattura o di disegno. Il WAV e' PCM 16-bit mono a 16 kHz.
-// ============================================================================
+
+
+
+
+
+
+
+
+
+
 
 #include "AudioMenu.h"
 
@@ -38,39 +38,39 @@
 namespace audio {
 namespace {
 
-constexpr uint32_t kRate = 16000;          // Hz, WAV e FFT
+constexpr uint32_t kRate = 16000;          
 constexpr const char* kRecDir = "/audio/rec";
 constexpr const char* kMemoDir = "/audio/memo";
 constexpr size_t kWavHeader = 44;
 
-// Spettro: FFT 512 punti (bin 31.25 Hz) su 32 ms di cattura.
+
 constexpr int kFftSize = 512;
 constexpr int kFftSamples = kFftSize;
 constexpr int kBars = 26;
-// Un tono a 1 kHz deve cadere nel bin 32: controllo in compilazione.
-static_assert((1000 * kFftSize) / kRate == 32, "1 kHz non cade nel bin 32");
-constexpr float kDbFloor = -72.0f;         // fondo scala dei grafici
 
-// Ping-pong: 2 x 1024 campioni = 2 x 64 ms. Usato dal registratore e dal
-// playback (mai insieme): un solo blocco PCM da 4 KB in BSS.
+static_assert((1000 * kFftSize) / kRate == 32, "1 kHz non cade nel bin 32");
+constexpr float kDbFloor = -72.0f;         
+
+
+
 constexpr size_t kPcmSamples = 1024;
 
-int16_t g_fftSamples[kFftSamples];         // 1 KB
-float g_fftRe[kFftSize];                   // 1 KB
-float g_fftIm[kFftSize];                   // 1 KB
-float g_window[kFftSize];                  // 1 KB
-int16_t g_pcm[2][kPcmSamples];             // 4 KB
+int16_t g_fftSamples[kFftSamples];         
+float g_fftRe[kFftSize];                   
+float g_fftIm[kFftSize];                   
+float g_window[kFftSize];                  
+int16_t g_pcm[2][kPcmSamples];             
 
 float g_bar[kBars];
 float g_barPeak[kBars];
-float g_level = 0.0f;                      // RMS 0..1, con decadimento
-float g_peakHold = 0.0f;                   // picco assoluto 0..1
+float g_level = 0.0f;                      
+float g_peakHold = 0.0f;                   
 bool g_fftReady = false;
-uint32_t g_micStartedAt = 0;               // inizio cattura, per il warm-up ES8311
+uint32_t g_micStartedAt = 0;               
 
-// ---------------------------------------------------------------------------
-//  Codec: mic e speaker mai insieme
-// ---------------------------------------------------------------------------
+
+
+
 void releaseSpeaker() {
     if (M5.Speaker.isRunning()) {
         M5.Speaker.stop();
@@ -100,9 +100,9 @@ void restoreSpeaker() {
     }
 }
 
-// ---------------------------------------------------------------------------
-//  Utility testuali e filesystem
-// ---------------------------------------------------------------------------
+
+
+
 std::string lower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -168,9 +168,9 @@ void ensureAudioDirs() {
     storage::mkdir(kMemoDir);
 }
 
-// ---------------------------------------------------------------------------
-//  WAV PCM 16-bit
-// ---------------------------------------------------------------------------
+
+
+
 void putLE16(uint8_t* p, uint16_t v) {
     p[0] = static_cast<uint8_t>(v);
     p[1] = static_cast<uint8_t>(v >> 8);
@@ -198,12 +198,12 @@ void fillWavHeader(uint8_t* h, uint32_t dataBytes) {
     std::memcpy(h + 8, "WAVE", 4);
     std::memcpy(h + 12, "fmt ", 4);
     putLE32(h + 16, 16);
-    putLE16(h + 20, 1);                 // PCM
-    putLE16(h + 22, 1);                 // mono
+    putLE16(h + 20, 1);                 
+    putLE16(h + 22, 1);                 
     putLE32(h + 24, kRate);
-    putLE32(h + 28, kRate * 2);         // byte/s
-    putLE16(h + 32, 2);                 // block align
-    putLE16(h + 34, 16);                // bit
+    putLE32(h + 28, kRate * 2);         
+    putLE16(h + 32, 2);                 
+    putLE16(h + 34, 16);                
     std::memcpy(h + 36, "data", 4);
     putLE32(h + 40, dataBytes);
 }
@@ -221,8 +221,8 @@ bool writeAll(File& file, const uint8_t* data, size_t length) {
 }
 
 bool patchWavHeader(File& file, uint32_t dataBytes) {
-    // La posizione va ripristinata: chi scrive i campioni deve continuare in
-    // coda, altrimenti il patch sovrascrive l'audio.
+    
+    
     const size_t restore = file.position();
     uint8_t b[4];
     bool ok = file.seek(4);
@@ -312,8 +312,8 @@ bool readWavInfo(const std::string& path, WavInfo& info) {
     return ok;
 }
 
-// Rilegge il file appena chiuso: RIFF, formato, dimensione e data size devono
-// corrispondere esattamente a quanto dichiarato dal registratore.
+
+
 bool verifyRecording(const std::string& path, uint32_t dataBytes) {
     File file = storage::openRead(path, true);
     if (!file) {
@@ -333,9 +333,9 @@ bool verifyRecording(const std::string& path, uint32_t dataBytes) {
            info.dataBytes == dataBytes;
 }
 
-// ---------------------------------------------------------------------------
-//  FFT radix-2 (float, 512 punti) + barre logaritmiche
-// ---------------------------------------------------------------------------
+
+
+
 void fft(float* re, float* im, int n) {
     for (int i = 1, j = 0; i < n; ++i) {
         int bit = n >> 1;
@@ -373,7 +373,7 @@ void fft(float* re, float* im, int n) {
     }
 }
 
-int barEdges[kBars + 1];  // indici dei bin per le barre logaritmiche
+int barEdges[kBars + 1];  
 
 void initFft() {
     if (g_fftReady) {
@@ -421,7 +421,7 @@ void analyseSpectrum() {
             const float im = g_fftIm[bin];
             best = std::max(best, re * re + im * im);
         }
-        // Ampiezza di un tono a fondo scala (correzione della finestra Hann).
+        
         const float amp = 4.0f * sqrtf(best) / static_cast<float>(kFftSize);
         const float db = toDb(amp);
         const float norm = std::min(1.0f, std::max(0.0f, (db - kDbFloor) / -kDbFloor));
@@ -434,9 +434,9 @@ void analyseSpectrum() {
     g_peakHold = peak > g_peakHold ? peak : g_peakHold * 0.995f;
 }
 
-// ---------------------------------------------------------------------------
-//  UI comune
-// ---------------------------------------------------------------------------
+
+
+
 void drawBusy(const std::string& title, const std::string& line) {
     display::clear();
     display::header(title, "Audio");
@@ -453,8 +453,8 @@ void drawSpectrum(bool warm) {
     auto& d = display::g();
     const int screenH = display::height();
     constexpr int kTop = 27;
-    // In portrait il grafico usa l'altezza disponibile; in orizzontale resta
-    // identico al layout 240x135.
+    
+    
     const int kBottom = screenH > 160 ? screenH - 56 : 84;
     const int usableW = display::width() - 12;
     const int gap = usableW / kBars >= 8 ? 2 : 1;
@@ -591,11 +591,11 @@ void drawRecorderActive(const std::string& name, uint32_t seconds, uint32_t byte
     display::push();
 }
 
-// ---------------------------------------------------------------------------
-//  Spettro
-// ---------------------------------------------------------------------------
+
+
+
 void runSpectrum() {
-    powertimer::Hold hold;  // osservazione continua: niente spegnimento
+    powertimer::Hold hold;  
     drawBusy("Spettro FFT", "avvio microfono...");
     if (!beginMic()) {
         restoreSpeaker();
@@ -638,9 +638,9 @@ void runSpectrum() {
     logger::info("Audio: spettro chiuso");
 }
 
-// ---------------------------------------------------------------------------
-//  Registratore WAV
-// ---------------------------------------------------------------------------
+
+
+
 std::string uniqueRecPath() {
     char base[48];
     m5::rtc_datetime_t dt;
@@ -650,7 +650,7 @@ std::string uniqueRecPath() {
                       static_cast<int>(dt.date.date), static_cast<int>(dt.time.hours),
                       static_cast<int>(dt.time.minutes), static_cast<int>(dt.time.seconds));
     } else {
-        // Nessun RTC sulla Cardputer ADV: timestamp = tempo dall'accensione.
+        
         std::snprintf(base, sizeof(base), "REC_%05lu",
                       static_cast<unsigned long>(millis() / 1000));
     }
@@ -678,7 +678,7 @@ struct RecSession {
     uint32_t bytes = 0;
     uint32_t startedAt = 0;
     uint32_t lastPatch = 0;
-    uint32_t skipUntil = 0;   // il codec ES8311 impiega ~1 s a dare campioni validi
+    uint32_t skipUntil = 0;   
     uint64_t startFree = 0;
     uint8_t next = 0;
     bool active = false;
@@ -717,14 +717,14 @@ bool recorderStart(RecSession& r) {
     r.level = 0.0f;
     r.startFree = sdFreeBytes();
     r.startedAt = millis();
-    // Il mic viene aperto all'inizio della REC: i primi ~1,2 s possono essere
-    // gli zeri di avvio del codec ES8311 e non vanno nel WAV.
+    
+    
     r.skipUntil = g_micStartedAt ? g_micStartedAt + 1200 : 0;
     if (!M5.Mic.record(g_pcm[0], kPcmSamples, kRate) ||
         !M5.Mic.record(g_pcm[1], kPcmSamples, kRate)) {
         r.file.close();
         storage::removeFile(r.path, true);
-        endMic();  // scarta una eventuale richiesta rimasta in coda
+        endMic();  
         return false;
     }
     r.active = true;
@@ -733,7 +733,7 @@ bool recorderStart(RecSession& r) {
 
 bool recorderEmit(RecSession& r, uint8_t idx) {
     if (static_cast<int32_t>(millis() - r.skipUntil) < 0) {
-        return true;  // warm-up del codec: zeri non validi, non vanno nel WAV
+        return true;  
     }
     const size_t bytes = sizeof(g_pcm[idx]);
     if (!writeAll(r.file, reinterpret_cast<const uint8_t*>(g_pcm[idx]), bytes) ||
@@ -759,9 +759,9 @@ void recorderWrite(RecSession& r) {
         return;
     }
     r.next ^= 1;
-    // Header aggiornato ogni secondo: se manca la corrente il file resta
-    // riproducibile al netto dell'ultimo secondo. Se il patch fallisce non
-    // si aggiorna lastPatch: il chiamante ferma la REC e finalizza.
+    
+    
+    
     if (r.bytes - r.lastPatch >= kRate * 2) {
         if (!patchWavHeader(r.file, r.bytes)) {
             r.error = true;
@@ -775,39 +775,39 @@ void recorderFinish(RecSession& r) {
     if (!r.active) {
         return;
     }
-    // A stop ci sono due buffer accodati: quello in cattura e il successivo.
-    // Si lasciano completare (max 128 ms) e si scrivono entrambi: senza,
-    // la coda della registrazione (fino a ~128 ms) andrebbe persa.
+    
+    
+    
     const uint32_t start = millis();
     while (M5.Mic.isRecording() != 0 && millis() - start < 250) {
         navigation::poll();
         delay(1);
     }
     if (!r.error && M5.Mic.isRecording() == 0) {
-        // Coda FIFO: r.next e' il buffer piu' vecchio, poi l'altro.
+        
         if (recorderEmit(r, r.next)) {
             recorderEmit(r, static_cast<uint8_t>(r.next ^ 1));
         }
     }
-    endMic();  // la REC e' finita: il mic non resta acceso nella schermata
+    endMic();  
 
     const bool headerOk = patchWavHeader(r.file, r.bytes);
     r.file.flush();
-    // Nota: su questa core File::write non aggiorna Print::write_error; il
-    // check resta richiesto, ma la garanzia vera e' writeAll + size + rilettura.
+    
+    
     const bool writeOk = r.file.getWriteError() == 0;
     const size_t finalSize = r.file.size();
     r.file.close();
     r.active = false;
 
-    r.discarded = r.bytes < 3200;  // meno di ~100 ms: niente file
+    r.discarded = r.bytes < 3200;  
     if (r.discarded) {
         r.valid = false;
         r.removeFailed = !storage::removeFile(r.path, true);
         return;
     }
 
-    // "Salvato" solo se header, write error, dimensione e rilettura tornano.
+    
     r.valid = headerOk && writeOk && finalSize == kWavHeader + r.bytes &&
               verifyRecording(r.path, r.bytes);
     if (!r.valid) {
@@ -834,8 +834,8 @@ void runRecorder() {
     uint32_t lastActivity = 0;
     navigation::waitRelease();
 
-    // Chiude la sessione e aggiorna la riga di stato. "Salvato" solo quando
-    // header, dimensione e rilettura sono stati verificati.
+    
+    
     auto settle = [&](const char* interrupted) {
         recorderFinish(rec);
         lastSeconds = rec.bytes / (kRate * 2);
@@ -902,7 +902,7 @@ void runRecorder() {
 
         if (rec.active) {
             recorderWrite(rec);
-            // Una registrazione in corso non deve far scattare lo sleep.
+            
             if (millis() - lastActivity >= 5000) {
                 lastActivity = millis();
                 powertimer::activity();
@@ -944,9 +944,9 @@ void runRecorder() {
     logger::info("Audio: registratore chiuso");
 }
 
-// ---------------------------------------------------------------------------
-//  Voice memo
-// ---------------------------------------------------------------------------
+
+
+
 struct Memo {
     std::string name;
     uint32_t seconds = 0;
@@ -981,7 +981,7 @@ std::string sanitizeName(const std::string& in) {
     while (!out.empty() && (out.front() == ' ' || out.front() == '.')) {
         out.erase(out.begin());
     }
-    // FAT non accetta nomi che finiscono con punto o spazio.
+    
     while (!out.empty() && (out.back() == ' ' || out.back() == '.')) {
         out.pop_back();
     }
@@ -1016,14 +1016,14 @@ bool renameMemo(const std::string& name) {
     }
     bool renamed = false;
     if (caseOnly) {
-        // FAT non rinomina direttamente una differenza di sole maiuscole:
-        // passaggio intermedio con un nome temporaneo.
+        
+        
         const std::string temp = joinPath(kMemoDir, ".orbit_rename.tmp");
         SD.remove(temp.c_str());
         renamed = SD.rename(source.c_str(), temp.c_str()) &&
                   SD.rename(temp.c_str(), target.c_str());
         if (!renamed) {
-            SD.rename(temp.c_str(), source.c_str());  // ripristino best effort
+            SD.rename(temp.c_str(), source.c_str());  
         }
     } else {
         renamed = SD.rename(source.c_str(), target.c_str());
@@ -1081,7 +1081,7 @@ void drawPlayback(const std::string& name, const WavInfo& info, uint32_t played)
 }
 
 void playMemo(const std::string& name) {
-    powertimer::Hold hold;  // ascolto passivo: niente spegnimento a metà memo
+    powertimer::Hold hold;  
     const std::string path = joinPath(kMemoDir, name);
     File file = storage::openRead(path, true);
     WavInfo info;
@@ -1120,10 +1120,10 @@ void playMemo(const std::string& name) {
             userStop = true;
             break;
         }
-        // Con 2 buffer e 2 slot per canale il buffer che stiamo per
-        // sovrascrivere e' il piu' vecchio in coda: si aspetta che uno slot
-        // sia libero PRIMA della read, altrimenti il blocco successivo
-        // finirebbe sopra l'audio ancora in riproduzione.
+        
+        
+        
+        
         while (!userStop && M5.Speaker.isPlaying(1) >= 2) {
             const navigation::EventData waitEv = navigation::poll();
             if (waitEv.type == navigation::Event::Back ||
@@ -1200,8 +1200,8 @@ std::vector<Memo> scanMemos() {
     ensureAudioDirs();
     constexpr size_t kMaxMemos = 40;
     std::vector<Memo> memos;
-    // Iterazione diretta della directory: niente vettore con tutti i nomi
-    // (e niente sort) per una cartella potenzialmente grande.
+    
+    
     File dir = SD.open(kMemoDir);
     if (!dir || !dir.isDirectory()) {
         dir.close();
@@ -1294,9 +1294,9 @@ void runMemos() {
     restoreSpeaker();
 }
 
-// ---------------------------------------------------------------------------
-//  Info
-// ---------------------------------------------------------------------------
+
+
+
 void showInfo() {
     std::vector<std::string> lines = {
         "Mic: MEMS I2S + codec ES8311",
@@ -1313,7 +1313,7 @@ void showInfo() {
     ui::message("Audio", lines, "Audio");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     ensureAudioDirs();
@@ -1326,16 +1326,16 @@ void runMenu() {
     menu.setHint("ENTER=apri  ESC=indietro");
     menu.run(true);
 
-    // Uscita dal modulo: mai mic e speaker insieme, speaker sempre ripristinato.
-    // Limite noto: audioout::decoder() (Radio/Musica) crea il proprio canale su
-    // I2S_NUM_0, lo stesso del mic. M5.Mic.end() toglie il driver del mic e il
-    // decoder puo' restare muto finche' non viene ricreato. AudioOut non si
-    // tocca qui (feature 02): da verificare il ciclo Audio > Radio > Audio.
+    
+    
+    
+    
+    
     endMic();
     restoreSpeaker();
     logger::info("Audio: uscita, speaker ripristinato");
 }
 
-}  // namespace audio
+}  
 
-#endif  // ENABLE_MODULE_AUDIO
+#endif  

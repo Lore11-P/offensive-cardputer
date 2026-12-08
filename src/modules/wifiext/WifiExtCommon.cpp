@@ -84,8 +84,8 @@ bool appendSd(const char* path, const std::string& text) {
     if (!file) {
         return false;
     }
-    // Con la SD piena una write parziale lascerebbe una riga troncata a cui si
-    // attaccherebbe la successiva: meglio rifiutare prima.
+    
+    
     const uint64_t total = SD.totalBytes();
     const uint64_t used = SD.usedBytes();
     if (total > used && (total - used) < text.size() + 4) {
@@ -97,7 +97,7 @@ bool appendSd(const char* path, const std::string& text) {
     file.flush();
     bool ok = written == text.size() && file.getWriteError() == 0;
     if (!ok && written < text.size()) {
-        // Isola la riga troncata: la prossima append parte da una riga nuova.
+        
         const uint8_t newline = '\n';
         file.write(&newline, 1);
         file.flush();
@@ -106,6 +106,6 @@ bool appendSd(const char* path, const std::string& text) {
     return ok;
 }
 
-}  // namespace wifiext
+}  
 
-#endif  // ENABLE_MODULE_WIFIEXT
+#endif  

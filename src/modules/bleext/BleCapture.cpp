@@ -24,7 +24,7 @@ namespace {
 constexpr uint32_t kCaptureMs = 30000;
 constexpr size_t kMaxFileBytes = 8 * 1024 * 1024;
 constexpr int kRingSlots = 64;
-constexpr int kMaxAdvData = 31;  // payload legacy: PDU length 6..37
+constexpr int kMaxAdvData = 31;  
 
 struct CaptureSlot {
   uint64_t tsUs = 0;
@@ -126,8 +126,8 @@ bool writeCaptureHeaders(File& csv, File& pcap) {
   }
   g_csvBytes = static_cast<uint32_t>(std::strlen(csvHeader));
 
-  // Linktype 251 (BLUETOOTH_LE_LL): qui viene scritto il frame grezzo
-  // AA + PDU senza pseudo-header, come da specifica del modulo.
+  
+  
   PcapGlobalHeader global = {};
   global.magic = 0xA1B2C3D4;
   global.versionMajor = 2;
@@ -158,14 +158,14 @@ bool writeCaptureSlot(File& csv, File& pcap, const CaptureSlot& slot) {
     return false;
   }
 
-  // Frame BLE LL: access address, header PDU, lunghezza, AdvA, payload.
+  
   uint8_t frame[64];
   frame[0] = 0xD6;
   frame[1] = 0xBE;
   frame[2] = 0x89;
   frame[3] = 0x8E;
   const uint8_t pduType = advEventToPdu(slot.advType);
-  // bit 0-3 tipo PDU, bit 4 RFU, bit 5 ChSel, bit 6 TxAdd, bit 7 RxAdd.
+  
   frame[4] = static_cast<uint8_t>(
       (pduType & 0x0F) | ((slot.addressType & 0x01) << 6));
   frame[5] = static_cast<uint8_t>(6 + slot.length);
@@ -262,7 +262,7 @@ void resetRing() {
   g_writeError = false;
 }
 
-}  // namespace
+}  
 
 void runBleCapture() {
   powertimer::Hold hold;
@@ -317,7 +317,7 @@ void runBleCapture() {
   }
 
   setScanHandler(captureHandler);
-  configureScan(scan, false);  // passivo: preserva il PDU originale
+  configureScan(scan, false);  
 
   scan->start(30, nullptr, false);
   delay(50);
@@ -340,7 +340,7 @@ void runBleCapture() {
       break;
     }
     if (!drainCapture(csv, pcap)) {
-      break;  // limite 8 MB o errore SD
+      break;  
     }
     const uint32_t now = millis();
     if (now - start >= kCaptureMs) {
@@ -361,8 +361,8 @@ void runBleCapture() {
     delay(5);
   }
 
-  stopScan(scan);  // stacca i callback: nessun nuovo slot in coda
-  drainCapture(csv, pcap);  // svuota la coda residua
+  stopScan(scan);  
+  drainCapture(csv, pcap);  
   csv.flush();
   pcap.flush();
   csv.close();
@@ -391,6 +391,6 @@ void runBleCapture() {
   navigation::waitRelease();
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

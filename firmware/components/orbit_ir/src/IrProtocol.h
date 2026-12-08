@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-// Parser e codificatore puri del modulo IR: nessuna dipendenza ESP-IDF,
-// cosi' la logica si puo' verificare anche fuori dal target.
+
+
 namespace orbit_ir {
 
 constexpr size_t kMaxFileBytes = 16 * 1024;
@@ -38,7 +38,7 @@ struct IrCommand {
     uint32_t address = 0;
     uint32_t command = 0;
     uint32_t frequency = 38000;
-    // Durate in microsecondi: > 0 mark, < 0 space. Solo per i comandi raw.
+    
     std::vector<int32_t> raw;
     bool truncated = false;
     bool supported = false;
@@ -50,16 +50,16 @@ struct ParsedFile {
     bool readError = false;
 };
 
-// Legge al massimo kMaxFileBytes e restituisce i primi kMaxCommands comandi.
+
 ParsedFile parseIrFile(const std::string& path);
 
-// Converte un comando parsed/raw in durate signed (mark > 0, space < 0).
+
 std::vector<int32_t> buildDurations(const IrCommand& command);
 
-// Frame NEC con dati arbitrari, senza gap lungo finale (jammer).
+
 void appendJamFrame(uint32_t data, std::vector<int32_t>& out);
 
 bool isQuickKey(char key);
 int quickKeyScore(const std::string& name, char key);
 
-}  // namespace orbit_ir
+}  

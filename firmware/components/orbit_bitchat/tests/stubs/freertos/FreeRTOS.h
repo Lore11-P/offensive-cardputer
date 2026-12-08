@@ -1,5 +1,5 @@
 #pragma once
-// Host stub: FreeRTOS critical sections become no-ops (single threaded).
+
 
 #ifdef __cplusplus
 extern "C" {

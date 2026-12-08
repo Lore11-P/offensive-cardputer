@@ -19,11 +19,11 @@ constexpr int kGridMargin = 4;
 constexpr int kGridGap = 4;
 constexpr int kGridIcon = 24;
 constexpr int kCarouselFrames = 6;
-// Passo angolare tra due voci sull'orbita (radianti).
-constexpr float kOrbitStep = 0.5934f;  // 34 gradi
 
-// Hub attivo: i menu radice dei moduli mostrano il hub invece di
-// "Menu principale". Solo un livello, nessuna allocazione (letterali).
+constexpr float kOrbitStep = 0.5934f;  
+
+
+
 const char* s_rootContext = nullptr;
 
 std::string toUpperFirst(const std::string& s) {
@@ -51,8 +51,8 @@ std::string ellipsize(const std::string& text, int maxWidth, uint8_t font = 0) {
     if (display::textWidth(text, font) <= maxWidth) {
         return text;
     }
-    // Larghezza lineare nel numero di caratteri: evita il ciclo O(n^2) con
-    // una stringa temporanea per ogni iterazione.
+    
+    
     const int adv = font == 4 ? 12 : (font == 0 ? 6 : 7);
     const int pad = adv - (font == 4 ? 10 : 5);
     int keep = (maxWidth + pad) / adv - 2;
@@ -70,8 +70,8 @@ std::string ellipsize(const std::string& text, int maxWidth, uint8_t font = 0) {
     return out;
 }
 
-// Etichetta del carosello: maiuscola e troncata in un buffer di stack, cosi'
-// i frame di animazione non allocano stringhe.
+
+
 void drawCarouselLabel(int y, const std::string& label, int maxWidth, uint16_t color) {
     constexpr size_t kCap = 48;
     if (label.size() + 3 > kCap) {
@@ -103,7 +103,7 @@ void drawCarouselLabel(int y, const std::string& label, int maxWidth, uint16_t c
     display::textCentered(y, buf, color, 2);
 }
 
-// Prima voce selezionabile da start in avanti (con wrap): -1 se nessuna.
+
 int firstSelectable(const std::vector<MenuItem>& items, int start) {
     const int count = static_cast<int>(items.size());
     if (count == 0) {
@@ -119,7 +119,7 @@ int firstSelectable(const std::vector<MenuItem>& items, int start) {
     return -1;
 }
 
-// Angoli d'accento: la firma visiva dei pannelli Orbit.
+
 void cornerTicks(int x, int y, int w, int h, uint16_t color, int len = 4) {
     auto& d = display::g();
     d.drawFastHLine(x, y, len, color);
@@ -145,7 +145,7 @@ void drawPanel(int x, int y, int w, int h, bool selected, uint16_t fill) {
     }
 }
 
-// Badge circolare per il carosello orbitale.
+
 void drawOrbitBadge(const MenuItem& item, int cx, int cy, int iconSize, bool selected, float depth) {
     auto& d = display::g();
     const int r = iconSize / 2 + (selected ? 5 : 3);
@@ -176,12 +176,12 @@ void drawOrbitBadge(const MenuItem& item, int cx, int cy, int iconSize, bool sel
         d.drawLine(cx - r + 2, cy + r - 2, cx + r - 2, cy - r + 2, display::C(display::T_err));
     }
 }
-}  // namespace
+}  
 
 MenuManager::MenuManager(std::string title, std::string parent)
     : title_(std::move(title)), parent_(std::move(parent)) {
-    // Un modulo aperto da un hub mantiene il suo breadcrumb reale. "ORBIT"
-    // e' il padre storico del menu Audio, anch'esso aperto dal hub.
+    
+    
     if ((parent_ == "Menu principale" || parent_ == "ORBIT") && s_rootContext &&
         *s_rootContext) {
         parent_ = s_rootContext;
@@ -324,7 +324,7 @@ void MenuManager::ensureVisible() {
 
 void MenuManager::run(bool allowBack) {
     visibleRows_ = rowsPerPage();
-    // La selezione iniziale puo' cadere su un separatore o una voce spenta.
+    
     const int first = firstSelectable(items_, selected_);
     if (first >= 0) {
         selected_ = first;
@@ -374,7 +374,7 @@ void MenuManager::run(bool allowBack) {
     uint32_t lastClock = millis() / 1000;
     uint16_t lastBattery = display::batterySignature();
     while (running) {
-        // poll() aggiorna gia' la tastiera: un solo update per iterazione.
+        
         const navigation::EventData ev = navigation::poll();
 
         bool dirty = false;
@@ -407,8 +407,8 @@ void MenuManager::run(bool allowBack) {
             moveSelection(1, true);
         } else if (ev.type == navigation::Event::Select) {
             if (selectable(selected_)) {
-                // Copia: l'azione puo' chiamare setItems()/addItem() e
-                // ricostruire items_, distruggendo la callback in esecuzione.
+                
+                
                 auto action = items_[selected_].action;
                 if (action) {
                     navigation::waitRelease();
@@ -422,10 +422,10 @@ void MenuManager::run(bool allowBack) {
                 running = false;
             }
         } else if (ev.type == navigation::Event::Text && textHandler_) {
-            // Copia anche l'handler: puo' essere sostituito mentre gira.
+            
             auto handler = textHandler_;
-            // Ridisegna solo se il tasto e' stato gestito: prima anche un
-            // carattere ignorato forzava un frame completo.
+            
+            
             if (handler(ev.ch)) {
                 dirty = true;
             }
@@ -459,8 +459,8 @@ void MenuManager::run(bool allowBack) {
             draw();
             lastBattery = display::batterySignature();
         } else {
-            // Animazione del carosello: cambia solo il corpo, header e footer
-            // restano identici. Il LED del footer si aggiorna da solo.
+            
+            
             if (mode_ == Mode::Carousel && carouselAnim_ > 0) {
                 drawBody();
                 display::push(0, kHeaderHeight, display::width(),
@@ -476,7 +476,7 @@ void MenuManager::run(bool allowBack) {
                 display::footerTick();
             }
         }
-        // 2 ms: il loop deve restare reattivo quanto la lettura della tastiera.
+        
         delay(2);
     }
 }
@@ -563,7 +563,7 @@ void MenuManager::drawList() {
                                                      : display::C(display::T_text))
                                          : display::C(display::T_dim);
         display::text(28, y + 5, ellipsize(toUpperFirst(item.label), w - 60, 2), fg, 2);
-        // Chevron di apertura.
+        
         auto& d = display::g();
         const int ax = w - 14;
         d.drawLine(ax, y + 6, ax + 4, y + 9, selected ? display::C(display::T_acc) : display::C(display::T_line));
@@ -638,8 +638,8 @@ void MenuManager::drawCarousel() {
     }
 
     if (w < 200) {
-        // In portrait il carosello non entra: lista verticale centrata sulla
-        // voce selezionata. ensureVisible() non calcola top_ in carosello.
+        
+        
         carouselAnim_ = 0;
         visibleRows_ = rowsPerPage();
         top_ = selected_ - visibleRows_ / 2;
@@ -662,7 +662,7 @@ void MenuManager::drawCarousel() {
     const int rx = 84;
     const int ry = 26;
 
-    // Decrementa prima del calcolo: l'ultimo frame cade a riposo.
+    
     if (carouselAnim_ > 0) {
         --carouselAnim_;
     }
@@ -680,8 +680,8 @@ void MenuManager::drawCarousel() {
     for (int off = -(visible / 2); off <= (visible / 2); ++off) {
         int idx = (selected_ + off) % total;
         if (idx < 0) idx += total;
-        // Con meno di 7 voci gli offset estremi ripetono la stessa voce:
-        // disegnala una volta sola.
+        
+        
         bool duplicate = false;
         for (int i = 0; i < nslots; ++i) {
             if (slots[i].idx == idx) {
@@ -704,7 +704,7 @@ void MenuManager::drawCarousel() {
         s.y = cy + static_cast<int>(cosf(a) * ry);
         s.size = 16 + static_cast<int>(((cosf(a) + 1.0f) * 0.5f) * 8.0f);
     }
-    // Ordinamento per profondita': prima il fondo, poi la scena in primo piano.
+    
     for (int i = 0; i < nslots; ++i) {
         for (int j = i + 1; j < nslots; ++j) {
             if (slots[j].z < slots[i].z) {
@@ -715,11 +715,11 @@ void MenuManager::drawCarousel() {
         }
     }
 
-    // Orbita puntinata.
+    
     orbit::orbitPath(cx, cy, rx, ry, display::C(display::T_line2), display::C(display::T_line),
                      static_cast<int>(frame / 3));
 
-    // Metà posteriore (dietro al pianeta).
+    
     for (int i = 0; i < nslots; ++i) {
         if (slots[i].z < 0) {
             drawOrbitBadge(items_[slots[i].idx], slots[i].x, slots[i].y, slots[i].size, false,
@@ -727,10 +727,10 @@ void MenuManager::drawCarousel() {
         }
     }
 
-    // Pianeta centrale.
+    
     orbit::planet(cx, cy, 22, -0.6f, -0.5f, true);
 
-    // Metà anteriore.
+    
     for (int i = 0; i < nslots; ++i) {
         if (slots[i].z >= 0) {
             const bool center = (slots[i].idx == selected_);
@@ -739,13 +739,13 @@ void MenuManager::drawCarousel() {
         }
     }
 
-    // Satellite "luna": resta fuori dagli anelli dei badge.
+    
     const float satA = frame * 0.09f;
     orbit::satellite(cx + 27 + static_cast<int>(sinf(satA) * 3.0f),
                      cy - 33 + static_cast<int>(cosf(satA) * 2.0f), 11,
                      display::C(display::T_hi), display::C(display::T_sec));
 
-    // Etichetta della voce selezionata + indice.
+    
     if (selected_ >= 0 && selected_ < total) {
         const MenuItem& item = items_[selected_];
         const int labelY = h - kFooterHeight - 15;

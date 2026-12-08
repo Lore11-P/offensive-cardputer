@@ -14,7 +14,7 @@ constexpr uint8_t kAddress = 0x34;
 constexpr int kSda = 8;
 constexpr int kScl = 9;
 
-// Registri TCA8418.
+
 constexpr uint8_t kRegCfg = 0x01;
 constexpr uint8_t kRegIntStat = 0x02;
 constexpr uint8_t kRegKeyLckEc = 0x03;
@@ -30,7 +30,7 @@ i2c_master_bus_handle_t s_bus = nullptr;
 i2c_master_dev_handle_t s_dev = nullptr;
 bool s_shift = false;
 
-// Mappa logica 4x14 (la stessa di M5Cardputer).
+
 constexpr char kMap[4][14][2] = {
     {{'`', '~'}, {'1', '!'}, {'2', '@'}, {'3', '#'}, {'4', '$'}, {'5', '%'},
      {'6', '^'}, {'7', '&'}, {'8', '*'}, {'9', '('}, {'0', ')'}, {'-', '_'},
@@ -83,7 +83,7 @@ void flush() {
     writeReg(kRegIntStat, 0x03);
 }
 
-// Handle per indirizzi I2C aggiuntivi sullo stesso bus (codec, IMU, ...).
+
 i2c_master_dev_handle_t deviceFor(uint8_t address) {
     struct Entry {
         uint8_t address;
@@ -111,7 +111,7 @@ i2c_master_dev_handle_t deviceFor(uint8_t address) {
     return dev;
 }
 
-}  // namespace
+}  
 
 bool i2cPresent(uint8_t address) {
     return s_bus != nullptr && i2c_master_probe(s_bus, address, 50) == ESP_OK;
@@ -143,14 +143,14 @@ bool keyboardBegin() {
         return false;
     }
 
-    // INT del TCA8418 (GPIO11, open-drain attivo basso): solo diagnostica.
+    
     gpio_config_t intCfg = {};
     intCfg.pin_bit_mask = 1ULL << 11;
     intCfg.mode = GPIO_MODE_INPUT;
     intCfg.pull_up_en = GPIO_PULLUP_ENABLE;
     gpio_config(&intCfg);
 
-    // Tutti i pin come input, eventi su tutti, interrupt su fronte di discesa.
+    
     writeReg(kRegGpioDir1, 0x00);
     writeReg(kRegGpioDir1 + 1, 0x00);
     writeReg(kRegGpioDir1 + 2, 0x00);
@@ -164,13 +164,13 @@ bool keyboardBegin() {
     writeReg(kRegGpioIntEn1 + 1, 0xFF);
     writeReg(kRegGpioIntEn1 + 2, 0xFF);
 
-    // Matrice 7 righe x 8 colonne.
+    
     writeReg(kRegKpGpio1, 0x7F);
     writeReg(kRegKpGpio1 + 1, 0xFF);
     writeReg(kRegKpGpio1 + 2, 0x00);
     flush();
 
-    // Abilita key event e GPIO event come il driver M5Cardputer.
+    
     uint8_t cfg = 0;
     if (readReg(kRegCfg, &cfg)) {
         if (!writeReg(kRegCfg, cfg | 0x03)) {
@@ -227,7 +227,7 @@ bool keyboardPoll(KeyEvent* out) {
     const uint8_t rawRow = code / 10;
     const uint8_t rawCol = code % 10;
 
-    // Remap alla mappa logica 4x14.
+    
     const uint8_t row = static_cast<uint8_t>((rawCol + 4) % 4);
     const uint8_t col = static_cast<uint8_t>(rawRow * 2 + (rawCol > 3 ? 1 : 0));
     if (row >= 4 || col >= 14) {
@@ -236,7 +236,7 @@ bool keyboardPoll(KeyEvent* out) {
     out->pressed = pressed;
     out->row = row;
     out->col = col;
-    // Shift fisico (riga 2, colonna 1): cambia il carattere delle lettere.
+    
     if (row == 2 && col == 1) {
         s_shift = pressed;
         out->key = 0;
@@ -246,4 +246,4 @@ bool keyboardPoll(KeyEvent* out) {
     return true;
 }
 
-}  // namespace orbit_hal
+}  

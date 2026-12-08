@@ -6,4 +6,4 @@ void runStore();
 void runGames();
 void runWifiSetup();
 
-}  // namespace orbit_app
+}  

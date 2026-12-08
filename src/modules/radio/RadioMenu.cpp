@@ -1,19 +1,19 @@
-// ============================================================================
-//  Web Radio - ascolto di stazioni internet (MP3/AAC via HTTP)
-//
-//  Decoder: ESP32-audioI2S (schreibfaul1), condiviso con il lettore MP3
-//  attraverso utils/AudioOut. Il decoder prende possesso del bus I2S dello
-//  speaker, quindi durante l'ascolto M5.Speaker viene chiuso (Speaker.end())
-//  e riaperto all'uscita: niente beep del radar mentre suona la radio.
-//
-//  Playlist: /radio/stations.txt sulla microSD, una riga per stazione in
-//  formato "Nome|URL" (accettato anche "Nome,URL"). Senza file valido si
-//  usano le stazioni predefinite qui sotto.
-//
-//  Gli stream sono HTTP (non HTTPS): il decoder non ha un client TLS adatto e
-//  la RAM e' contata. I metadati ICY arrivano dai callback weak della
-//  libreria (implementati in AudioOut.cpp).
-// ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "RadioMenu.h"
 
@@ -50,7 +50,7 @@ constexpr int kVisibleRows = 4;
 constexpr int kRowHeight = 22;
 constexpr int kFirstRowY = 26;
 
-// Stazioni pubbliche in MP3 su HTTP. Usate quando la playlist SD manca.
+
 struct DefaultStation {
     const char* name;
     const char* url;
@@ -68,7 +68,7 @@ struct Station {
     std::string url;
 };
 
-// Etichetta breve e descrizione della sorgente della playlist.
+
 std::string g_sourceTag = "DEF";
 std::string g_sourceNote = "predefinita";
 
@@ -86,8 +86,8 @@ std::string trim(const std::string& in) {
     return in.substr(begin, end - begin);
 }
 
-// Il font ORBIT copre solo ASCII: traslittera accenti e punteggiatura UTF-8
-// (o Latin-1) invece di disegnare una fila di '?'.
+
+
 void appendAscii(std::string& out, uint32_t cp) {
     if (cp == 0x00A0) {
         out += ' ';
@@ -156,14 +156,14 @@ std::string toDisplayAscii(const std::string& in) {
             cp = c & 0x07;
             len = 4;
         }
-        if (len == 0) {  // byte Latin-1 isolato
+        if (len == 0) {  
             appendAscii(out, c);
             ++i;
             continue;
         }
         if (i + len > in.size()) {
-            // Stringa Latin-1 o UTF-8 troncato a fine buffer: meglio un
-            // carattere traslitterato che perderlo.
+            
+            
             appendAscii(out, c);
             ++i;
             continue;
@@ -208,7 +208,7 @@ std::string fileName(const std::string& path) {
 bool parsePlaylist(const std::string& text, std::vector<Station>& out) {
     out.clear();
     size_t start = 0;
-    // BOM UTF-8: alcuni editor lo aggiungono al primo nome.
+    
     if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF &&
         static_cast<unsigned char>(text[1]) == 0xBB &&
         static_cast<unsigned char>(text[2]) == 0xBF) {
@@ -227,8 +227,8 @@ bool parsePlaylist(const std::string& text, std::vector<Station>& out) {
         }
         size_t sep = line.find('|');
         if (sep == std::string::npos) {
-            // Formato "Nome,URL": la virgola separatrice e' quella seguita da
-            // http(s), cosi' le virgole dentro l'URL non vengono spezzate.
+            
+            
             size_t pos = 0;
             while ((pos = line.find(',', pos)) != std::string::npos) {
                 size_t urlPos = pos + 1;
@@ -266,8 +266,8 @@ bool parsePlaylist(const std::string& text, std::vector<Station>& out) {
     return !out.empty();
 }
 
-// Carica la playlist SD; in caso di problemi ripiega sulle stazioni
-// predefinite. Ritorna il numero di stazioni disponibili.
+
+
 int loadStations(std::vector<Station>& out) {
     out.clear();
     std::string text;
@@ -283,8 +283,8 @@ int loadStations(std::vector<Station>& out) {
             g_sourceTag = "DEF";
             g_sourceNote = "file vuoto";
         } else if (size > kPlaylistMaxBytes) {
-            // readText tronca e ritorna false: meglio dirlo che ignorare in
-            // silenzio il resto della playlist.
+            
+            
             g_sourceTag = "DEF";
             g_sourceNote = "file oltre 8 KB";
         } else if (!storage::readText(kPlaylistPath, text, kPlaylistMaxBytes, true)) {
@@ -345,14 +345,14 @@ std::string clockText(uint32_t bytes, uint32_t rate) {
     return buffer;
 }
 
-// Nome radio_YYYYmmdd_HHMMSS.wav; se l'orologio non e' ancora sincronizzato
-// usa il tempo dall'avvio, e in caso di collisione aggiunge _2, _3, ...
-// Restituisce "" se non trova un nome libero (nessuna sovrascrittura).
+
+
+
 std::string makeRecordingPath() {
     char stamp[32];
     const time_t now = time(nullptr);
     struct tm parts;
-    gmtime_r(&now, &parts);  // UTC: nessuna dipendenza dal TZ globale
+    gmtime_r(&now, &parts);  
     if (parts.tm_year + 1900 >= 2024) {
         strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", &parts);
     } else {
@@ -404,14 +404,14 @@ void drawPlayer(const Station& station, bool recActive, uint32_t recBytes,
     display::textCentered(24, fitText(station.name, display::width() - 12, 2),
                           running ? display::kAccent : display::kWarning, 2);
 
-    // Indicatore REC lampeggiante a sinistra, stato al centro.
+    
     if (recActive && (millis() / 500U) % 2U == 0U) {
         display::text(6, 36, "REC", display::kDanger, 0);
     }
     display::textCentered(36, running ? "in onda" : "connessione...",
                           running ? display::kText : display::kTextDim, 0);
 
-    // Metadati ICY: artista/titolo, con scorrimento se troppo lunghi.
+    
     const char* title = audioout::streamTitle();
     const char* icyStation = audioout::streamStation();
     std::string metadata;
@@ -428,7 +428,7 @@ void drawPlayer(const Station& station, bool recActive, uint32_t recBytes,
     const int bitrate = static_cast<int>(audio.getBitRate());
     const int rate = static_cast<int>(audio.getSampleRate());
     if (bitrate > 0) {
-        // Il rate non e' attendibile prima del primo frame (default 16000).
+        
         std::string tech = std::to_string(bitrate) + " kbit/s";
         if (rate >= 8000) {
             tech += "  " + std::to_string(rate) + " Hz";
@@ -436,7 +436,7 @@ void drawPlayer(const Station& station, bool recActive, uint32_t recBytes,
         display::textCentered(62, tech, display::kTextDim, 0);
     }
 
-    // Barra del volume a segmenti (0..21).
+    
     constexpr int kSegments = 21;
     constexpr int kBarX = 14;
     constexpr int kBarY = 74;
@@ -453,7 +453,7 @@ void drawPlayer(const Station& station, bool recActive, uint32_t recBytes,
     display::textCentered(87, "volume " + std::to_string(volume) + "/21",
                           display::kText, 0);
 
-    // Riga inferiore: avviso, stato REC con spazio SD, oppure URL.
+    
     if (noticeActive) {
         const bool error = !notice.empty() && notice[0] == '!';
         const std::string text = error ? notice.substr(1) : notice;
@@ -499,9 +499,9 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
         return;
     }
 
-    // Orologio per i nomi dei WAV: avvia SNTP senza toccare il TZ globale
-    // (altri moduli, es. Tools, possono averlo configurato). I nomi usano
-    // gmtime_r, quindi sono sempre UTC. Se SNTP non risponde si usa uptime.
+    
+    
+    
     static bool sntpStarted = false;
     if (!sntpStarted) {
         if (!esp_sntp_enabled()) {
@@ -529,7 +529,7 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
         return;
     }
 
-    // Ascolto: il timer di spegnimento non deve attenuare/spegnere.
+    
     powertimer::Hold hold;
     logger::info("Radio: %s", station.name.c_str());
 
@@ -607,10 +607,10 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
             toggleRecording();
         }
 
-        audioout::pump();  // pompa lo stream e scrive il PCM registrato su SD
+        audioout::pump();  
 
-        // Se la SD fallisce la registrazione si chiude da sola: avvisa senza
-        // fermare la radio.
+        
+        
         if (recActive && !audioout::recording()) {
             recActive = false;
             savedBytes = audioout::recordingBytes();
@@ -630,8 +630,8 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
             }
         }
 
-        // Il decoder spegne isRunning() se il flusso cade (404, rete assente):
-        // senza questo controllo la schermata direbbe "in onda" per sempre.
+        
+        
         if (!audioout::decoder().isRunning() && millis() - startedMs > 8000) {
             streamLost = true;
             break;
@@ -649,8 +649,8 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
     }
 
     const bool wasRecording = recActive;
-    // endPlayback ferma prima lo stream e poi finalizza il WAV: nessun
-    // campione arriva a file gia' chiuso.
+    
+    
     audioout::endPlayback();
     if (wasRecording) {
         savedBytes = audioout::recordingBytes();
@@ -670,9 +670,9 @@ void playStation(const std::vector<Station>& stations, int stationIndex) {
     }
 }
 
-// Elenco stazioni + comandi. Scritto a mano invece di usare MenuManager per
-// poter aggiornare la playlist nella stessa schermata (setItems durante
-// l'azione del menu distruggerebbe la callback in esecuzione).
+
+
+
 void browseStations(std::vector<Station>& stations) {
     int selected = 0;
     int top = 0;
@@ -680,7 +680,7 @@ void browseStations(std::vector<Station>& stations) {
 
     for (;;) {
         const int stationCount = static_cast<int>(stations.size());
-        const int total = stationCount + 3;  // + ricarica, stato, wifi
+        const int total = stationCount + 3;  
         const int reloadRow = stationCount;
         const int statusRow = stationCount + 1;
         const int wifiRow = stationCount + 2;
@@ -790,7 +790,7 @@ void browseStations(std::vector<Station>& stations) {
     }
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     std::vector<Station> stations;
@@ -798,6 +798,6 @@ void runMenu() {
     browseStations(stations);
 }
 
-}  // namespace radio
+}  
 
-#endif  // ENABLE_MODULE_RADIO
+#endif  

@@ -86,7 +86,7 @@ void drawOverlay(const char* title, uint16_t color, const char* hint) {
     display::textCentered(y + 28, hint, display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runBreakout() {
     resetBricks();
@@ -212,7 +212,7 @@ void runBreakout() {
                 hitHorizontal = true;
             }
 
-            // Rimbalzo sul paddle.
+            
             if (vy > 0.0f && ballY + kBallSize / 2.0f >= kPaddleY &&
                 ballY - kBallSize / 2.0f <= kPaddleY + kPaddleH &&
                 ballX + kBallSize / 2.0f >= paddleX &&
@@ -228,7 +228,7 @@ void runBreakout() {
                 }
             }
 
-            // Collisione mattoni: un solo blocco per frame.
+            
             for (int row = 0; row < kRows && !hitHorizontal && !hitVertical;
                  ++row) {
                 for (int col = 0; col < kCols; ++col) {
@@ -324,6 +324,6 @@ void runBreakout() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

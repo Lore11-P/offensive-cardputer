@@ -36,7 +36,7 @@ void drawOverlay(const char* title, uint16_t color, const char* hint) {
     display::textCentered(y + 28, hint, display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runPong() {
     navigation::waitRelease();
@@ -184,6 +184,6 @@ void runPong() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

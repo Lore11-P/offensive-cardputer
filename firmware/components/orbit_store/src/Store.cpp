@@ -37,11 +37,11 @@ std::string sha256Hex(const std::string& data) {
     return std::string(hex, 64);
 }
 
-}  // namespace
+}  
 
 bool downloadGame(const GameInfo& game, std::string* error) {
-    // Il runtime Wren spegne il WiFi prima di ogni gioco: senza questo,
-    // dopo una partita l'installazione di un altro gioco falliva.
+    
+    
     if (!ensureWifi(error)) {
         return false;
     }
@@ -93,4 +93,4 @@ bool downloadGame(const GameInfo& game, std::string* error) {
     return true;
 }
 
-}  // namespace orbit_store
+}  

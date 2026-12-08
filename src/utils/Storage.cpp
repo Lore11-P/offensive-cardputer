@@ -26,14 +26,14 @@ std::string trimEntryName(const char* name) {
 }
 
 File openOn(fs::FS& filesystem, const std::string& path) {
-    // Apertura diretta: open() su un path assente restituisce gia' un File
-    // invalido, l'exists() preventivo era un lookup doppio per ogni apertura.
+    
+    
     return filesystem.open(path.c_str(), FILE_READ);
 }
 
 std::string sdPath(const std::string& path) {
-    // SD e' montata su "/sd": la VFS aggiunge gia' il mountpoint, quindi qui
-    // va passato il path logico (es. "/scores.txt" -> card:/scores.txt).
+    
+    
     if (path.empty()) {
         return "/";
     }
@@ -49,14 +49,14 @@ std::string joinPath(const std::string& base, const std::string& name) {
     }
     return base + "/" + name;
 }
-}  // namespace
+}  
 
 bool begin() {
     g_littlefs = false;
     g_sd = false;
 
-    // Il primo avvio puo' formattare la partizione dati: non contiene nulla
-    // di critico e permette di montare il filesystem anche se vuoto.
+    
+    
     if (LittleFS.begin(true)) {
         g_littlefs = true;
         logger::info("LittleFS montato (%u byte liberi)", static_cast<unsigned>(LittleFS.totalBytes() - LittleFS.usedBytes()));
@@ -64,8 +64,8 @@ bool begin() {
         logger::warn("LittleFS non disponibile");
     }
 
-    // BUS SPI dedicato alla microSD (SPI3 su ESP32-S3). Se non c'e' una card
-    // il mount fallisce senza bloccare il firmware.
+    
+    
     SPI.begin(SD_SCK_PIN, SD_MISO_PIN, SD_MOSI_PIN, SD_CS_PIN);
     if (SD.begin(SD_CS_PIN, SPI, 25000000, "/sd")) {
         g_sd = true;
@@ -80,8 +80,8 @@ bool remountSD() {
     if (g_sd) {
         return true;
     }
-    // Stessi parametri di begin(); SPI viene riavviato perche' la card puo'
-    // essere stata inserita dopo il boot. LittleFS resta montato.
+    
+    
     SPI.begin(SD_SCK_PIN, SD_MISO_PIN, SD_MOSI_PIN, SD_CS_PIN);
     if (SD.begin(SD_CS_PIN, SPI, 25000000, "/sd")) {
         g_sd = true;
@@ -291,8 +291,8 @@ bool readText(const std::string& path, std::string& out, size_t maxBytes,
         total += static_cast<size_t>(got);
     }
     f.close();
-    // true solo se il file e' stato letto per intero: un file piu' grande di
-    // maxBytes o un errore a meta' stream non devono sembrare letture valide.
+    
+    
     return !readError && total == size;
 }
 
@@ -344,21 +344,21 @@ bool writeAtomic(fs::FS& filesystem, const char* backend,
         return false;
     }
 
-    // Se il rename diretto non sostituisce la destinazione (alcune versioni
-    // di FAT rifiutano il target esistente), il file vecchio viene spostato
-    // in .bak e ripristinato se il rename finale fallisce.
+    
+    
+    
     if (filesystem.rename(tmp.c_str(), path.c_str())) {
         g_backend = backend;
         return true;
     }
     const std::string bak = path + ".bak";
-    // Senza file principale non c'e' nulla da spostare e il .bak esistente
-    // puo' essere l'unica copia: non va rimosso.
+    
+    
     if (!filesystem.exists(path.c_str())) {
         filesystem.remove(tmp.c_str());
         return false;
     }
-    filesystem.remove(bak.c_str());  // residuo di un tentativo precedente
+    filesystem.remove(bak.c_str());  
     if (!filesystem.rename(path.c_str(), bak.c_str())) {
         filesystem.remove(tmp.c_str());
         return false;
@@ -420,4 +420,4 @@ const char* lastBackend() {
     return g_backend;
 }
 
-}  // namespace storage
+}  

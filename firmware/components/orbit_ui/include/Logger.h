@@ -5,9 +5,9 @@
 
 #include <esp_log.h>
 
-// Adapter dei log del firmware 2.x (logger::info/warn/error) su ESP_LOG.
-// Scrittura con vsnprintf: i format string arrivano dal codice 2.x e non
-// vogliamo i controlli -Wformat del compilatore su ogni messaggio.
+
+
+
 namespace logger {
 
 inline void vline(esp_log_level_t level, const char* fmt, va_list args) {
@@ -37,4 +37,4 @@ inline void error(const char* fmt, ...) {
     va_end(args);
 }
 
-}  // namespace logger
+}  

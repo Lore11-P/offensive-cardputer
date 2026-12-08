@@ -220,7 +220,7 @@ bool has2048(const Board& board) {
     return false;
 }
 
-}  // namespace
+}  
 
 void run2048() {
     navigation::waitRelease();
@@ -294,6 +294,6 @@ void run2048() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

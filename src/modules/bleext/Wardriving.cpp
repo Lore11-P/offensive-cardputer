@@ -30,7 +30,7 @@ char g_path[48] = {0};
 uint32_t g_startMs = 0;
 uint32_t g_durationMs = 0;
 uint32_t g_lastFlushMs = 0;
-// Righe gia' scritte nel CSV: il file viene solo accodato, mai riscritto.
+
 int g_flushedRows = 0;
 
 std::string csvEscapeName(const char* name) {
@@ -61,10 +61,10 @@ void wardrivingHandler(const AdvertRecord& record) {
   }
 }
 
-// storage::openWrite apre in FILE_WRITE, cioe' tronca: riscrivere tutto il CSV
-// ogni 5 s perde il log se il device si spegne a meta'. La SD e' montata su
-// "/sd" con il path logico passato alla VFS (storage::sdPath non aggiunge il
-// mountpoint): FILE_APPEND accoda solo le righe dei MAC non ancora scritti.
+
+
+
+
 bool writeWardrivingCsv() {
   if (g_path[0] == '\0') {
     return false;
@@ -160,8 +160,8 @@ void runWardriving(uint32_t seconds) {
   g_packets = 0;
   g_dropped = 0;
   g_flushedRows = 0;
-  // Azzera la tabella prima della prima scrittura: nessun device della
-  // sessione precedente deve finire nel nuovo CSV.
+  
+  
   resetDevices();
 
   if (!writeWardrivingCsv()) {
@@ -178,7 +178,7 @@ void runWardriving(uint32_t seconds) {
   }
 
   setScanHandler(wardrivingHandler);
-  configureScan(scan, false);  // passivo: solo advertising osservato
+  configureScan(scan, false);  
 
   scan->start(seconds, nullptr, false);
   delay(50);
@@ -207,7 +207,7 @@ void runWardriving(uint32_t seconds) {
       drawWardriving();
       lastDraw = now;
     }
-    // Riscrittura periodica: una sola riga per MAC con l'RSSI piu' forte.
+    
     if (now - g_lastFlushMs >= kFlushIntervalMs) {
       if (!writeWardrivingCsv()) {
         writeError = true;
@@ -218,7 +218,7 @@ void runWardriving(uint32_t seconds) {
     delay(20);
   }
 
-  stopScan(scan);  // stacca i callback prima dello snapshot finale
+  stopScan(scan);  
   const bool finalWrite = writeWardrivingCsv();
   drawWardriving();
 
@@ -239,7 +239,7 @@ void runWardriving(uint32_t seconds) {
   navigation::waitRelease();
 }
 
-}  // namespace
+}  
 
 void runWardrivingMenu() {
   MenuManager menu("Wardriving", "BLE+");
@@ -250,6 +250,6 @@ void runWardrivingMenu() {
   menu.run(true);
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

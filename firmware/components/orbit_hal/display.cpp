@@ -8,7 +8,7 @@
 namespace orbit_hal {
 namespace {
 
-// Pin e timing del Cardputer ADV (M5GFX board_data: cardputer_adv).
+
 class OrbitDisplay : public lgfx::LGFX_Device {
  public:
     OrbitDisplay() {
@@ -64,7 +64,7 @@ class OrbitDisplay : public lgfx::LGFX_Device {
 
 OrbitDisplay s_display;
 
-}  // namespace
+}  
 
 bool displayBegin() {
     if (!s_display.init()) {
@@ -99,7 +99,7 @@ void displayText(int x, int y, const char* text, uint16_t fg, uint16_t bg) {
 }
 
 void displayPresent() {
-    // Per ora si disegna direttamente sul pannello; lo sprite arriva in M0.1.
+    
 }
 
-}  // namespace orbit_hal
+}  

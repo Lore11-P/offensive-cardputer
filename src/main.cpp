@@ -1,11 +1,11 @@
-// ============================================================================
-//  ORBIT OS v2.3.3 - entry point
-//  M5Stack Cardputer ADV (ESP32-S3FN8, 8 MB flash)
-//
-//  Menu principale a hub: pochi gruppi coerenti, ogni modulo resta invariato.
-//  Ogni modulo e' compilabile a parte con i flag ENABLE_MODULE_* definiti in
-//  platformio.ini.
-// ============================================================================
+
+
+
+
+
+
+
+
 
 #include <Arduino.h>
 #include <M5Cardputer.h>
@@ -71,7 +71,7 @@ void buildAndRunMainMenu() {
     menu.run(false);
 }
 
-}  // namespace
+}  
 
 void setup() {
     Serial.begin(115200);
@@ -80,13 +80,13 @@ void setup() {
     auto cfg = M5.config();
     M5Cardputer.begin(cfg, true);
 
-    // Torcia spenta subito: dopo un reset o un panic il LED RGB non deve
-    // restare acceso. M5.Led si inizializza alla prima chiamata.
+    
+    
     M5.Led.setBrightness(63);
     M5.Led.setAllColor(0, 0, 0);
     M5.Led.display();
 
-    // Filesystem prima della configurazione (import opzionale di /config.json).
+    
     storage::begin();
     config::begin();
     diag::begin();
@@ -107,21 +107,21 @@ void setup() {
 
 #ifdef ORBIT_DIAG_BOOTGAME
     {
-        // Percorso reale, senza menu: WiFi dello Store acceso e primo gioco su
-        // SD. Serve a misurare heap/picco con gli stessi 61 KB di dati statici
-        // del firmware di produzione.
+        
+        
+        
         diag::log("PROBE boot free=%u blk=%u", static_cast<unsigned>(ESP.getFreeHeap()),
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
         const bool wifi = wifisetup::ensureConnected(false, "");
         diag::log("PROBE wifi=%d status=%d free=%u", wifi ? 1 : 0,
                   static_cast<int>(WiFi.status()), static_cast<unsigned>(ESP.getFreeHeap()));
         const std::vector<std::string> files = storage::list("/games", false, true);
-        // Stato vivo del menu Store al momento del lancio: il catalogo resta in
-        // memoria mentre il gioco gira (come nel percorso vero).
+        
+        
         std::vector<store::GameInfo> catalog;
         store::fetchCatalog(catalog, "Store");
-        // Stato vivo del menu Store: oltre al catalogo, le voci con le lambda
-        // che copiano GameInfo restano allocate mentre il gioco gira.
+        
+        
         MenuManager menu("Store", "Menu principale");
         {
             std::vector<MenuItem> items;
@@ -161,22 +161,22 @@ void setup() {
             diag::log("diag file write FAILED");
         }
     }
-    // Framebuffer come nel firmware reale: release/restore del gioco misurano
-    // gli stessi 63 KB che l'app vera libera.
+    
+    
     display::begin();
     diag::log("display ready heap=%u", static_cast<unsigned>(ESP.getFreeHeap()));
     logger::info("DIAG READY: heap=%u, 'r'=2048 'w'=wifi+2048 's'=primo gioco SD",
                  static_cast<unsigned>(ESP.getFreeHeap()));
-    // Loop interattivo: heartbeat ogni 2 s (prova che l'app gira e la seriale
-    // funziona) e comandi per lanciare il gioco sotto log completo.
+    
+    
     for (;;) {
         if (Serial.available() > 0) {
             const char c = static_cast<char>(Serial.read());
             if (c == 'r' || c == 'w' || c == 's') {
                 std::string path = "/diag.wren";
                 if (c == 'w') {
-                    // Riproduce lo stato reale: WiFi dello Store acceso al
-                    // momento del lancio, poi spento da runGame.
+                    
+                    
                     const bool wifi = wifisetup::ensureConnected(false, "");
                     diag::log("wifi=%d status=%d heap=%u", wifi ? 1 : 0,
                               static_cast<int>(WiFi.status()),
@@ -218,7 +218,7 @@ void setup() {
 }
 
 void loop() {
-    // Il menu principale gira nel proprio ciclo bloccante in setup().
-    // Questo loop resta come punto di ingresso per future estensioni.
+    
+    
     delay(1000);
 }

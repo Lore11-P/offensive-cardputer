@@ -66,7 +66,7 @@ void drawOverlay(const char* title, uint16_t color) {
     display::textCentered(y + 27, "INVIO = riprova   ` = esci", display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runSnake() {
     const uint32_t best = scores::best("snake");
@@ -135,7 +135,7 @@ void runSnake() {
             if (head.x < 0 || head.x >= kCols || head.y < 0 || head.y >= kRows) {
                 dead = true;
             }
-            // La coda si svuota in questo stesso tick: occuparla non e' morte.
+            
             for (size_t i = 0; i + 1 < body.size(); ++i) {
                 if (same(head, body[i])) {
                     dead = true;
@@ -169,6 +169,6 @@ void runSnake() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

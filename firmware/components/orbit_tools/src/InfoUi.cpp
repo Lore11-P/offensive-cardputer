@@ -42,7 +42,7 @@ const char* chipModel(esp_chip_model_t model) {
     }
 }
 
-}  // namespace
+}  
 
 void infoScreen() {
     esp_chip_info_t chip = {};
@@ -85,4 +85,4 @@ void infoScreen() {
                 {"OrbitOS 3.0", lineChip, lineIdf, lineHeap, lineFlash, lineMac}, "Strumenti");
 }
 
-}  // namespace orbit_tools
+}  

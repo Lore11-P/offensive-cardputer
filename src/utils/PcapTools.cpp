@@ -22,9 +22,9 @@ constexpr uint16_t kMaxLiveSsids = 48;
 constexpr size_t kMaxNonces = 64;
 constexpr size_t kMaxPending = 32;
 
-// ---------------------------------------------------------------------------
-// Lettura/scrittura numeri
-// ---------------------------------------------------------------------------
+
+
+
 
 uint16_t readLe16(const uint8_t* p) {
   return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
@@ -65,9 +65,9 @@ void write32(uint8_t* p, uint32_t v, bool be) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Formattazione hashcat
-// ---------------------------------------------------------------------------
+
+
+
 
 void appendHex(std::string& out, const uint8_t* data, size_t len) {
   static const char kHex[] = "0123456789abcdef";
@@ -127,7 +127,7 @@ class LineWriter {
   enum class Result { Written, Duplicate, Full, Error };
 
   explicit LineWriter(File& file) : file_(file) {
-    // 4 KB di dedup su heap: il chiamante gira su stack di task da 16 KB.
+    
     hashes_.reset(new (std::nothrow) uint64_t[kMaxHcLines]);
     if (!hashes_) {
       failed_ = true;
@@ -182,9 +182,9 @@ class LineWriter {
   bool failed_ = false;
 };
 
-// ---------------------------------------------------------------------------
-// Radiotap
-// ---------------------------------------------------------------------------
+
+
+
 
 struct RadiotapInfo {
   bool valid = false;
@@ -197,52 +197,52 @@ struct RadiotapInfo {
 
 bool radiotapField(int bit, size_t& align, size_t& size) {
   switch (bit) {
-    case 0:  // TSFT
+    case 0:  
       align = 8;
       size = 8;
       return true;
-    case 1:  // Flags
-    case 2:  // Rate
-    case 5:  // dBm antenna signal
-    case 6:  // dBm antenna noise
-    case 10:  // dBm TX power
-    case 11:  // Antenna
-    case 12:  // dB antenna signal
-    case 13:  // dB antenna noise
-    case 16:  // RTS retries
-    case 17:  // Data retries
+    case 1:  
+    case 2:  
+    case 5:  
+    case 6:  
+    case 10:  
+    case 11:  
+    case 12:  
+    case 13:  
+    case 16:  
+    case 17:  
       align = 1;
       size = 1;
       return true;
-    case 3:  // Channel
+    case 3:  
       align = 2;
       size = 4;
       return true;
-    case 4:  // FHSS
+    case 4:  
       align = 2;
       size = 3;
       return true;
-    case 7:  // Lock quality
-    case 8:  // TX attenuation
-    case 9:  // dB TX attenuation
-    case 14:  // RX flags
-    case 15:  // TX flags
+    case 7:  
+    case 8:  
+    case 9:  
+    case 14:  
+    case 15:  
       align = 2;
       size = 2;
       return true;
-    case 18:  // XChannel
+    case 18:  
       align = 4;
       size = 8;
       return true;
-    case 19:  // MCS
+    case 19:  
       align = 1;
       size = 3;
       return true;
-    case 20:  // A-MPDU status
+    case 20:  
       align = 4;
       size = 8;
       return true;
-    case 21:  // VHT
+    case 21:  
       align = 2;
       size = 12;
       return true;
@@ -267,8 +267,8 @@ uint8_t channelFromFreq(uint16_t freq) {
   return 0;
 }
 
-// Lunghezza dichiarata dal radiotap, senza interpretare i campi. Serve per
-// saltare l'header anche quando contiene campi che non conosciamo.
+
+
 size_t radiotapLength(const uint8_t* d, size_t n) {
   if (n < 8 || d[0] != 0 || d[1] != 0) {
     return 0;
@@ -280,7 +280,7 @@ size_t radiotapLength(const uint8_t* d, size_t n) {
   return len;
 }
 
-// Il radiotap e' sempre little-endian, indipendentemente dal PCAP.
+
 bool parseRadiotap(const uint8_t* d, size_t n, RadiotapInfo& out) {
   out = RadiotapInfo{};
   if (n < 8 || d[0] != 0 || d[1] != 0) {
@@ -341,9 +341,9 @@ bool parseRadiotap(const uint8_t* d, size_t n, RadiotapInfo& out) {
   return true;
 }
 
-// ---------------------------------------------------------------------------
-// 802.11
-// ---------------------------------------------------------------------------
+
+
+
 
 struct IeeeInfo {
   bool valid = false;
@@ -368,7 +368,7 @@ bool parseIeee(const uint8_t* d, size_t n, bool dataPad, IeeeInfo& out) {
   const bool order = (d[1] & 0x80) != 0;
 
   if (out.type == 0) {
-    // Management: 24 byte + HT Control se il bit Order e' impostato.
+    
     out.headerLen = 24 + (order ? 4 : 0);
   } else if (out.type == 2) {
     out.headerLen = 24;
@@ -387,7 +387,7 @@ bool parseIeee(const uint8_t* d, size_t n, bool dataPad, IeeeInfo& out) {
       out.headerLen = (out.headerLen + 3) & ~static_cast<size_t>(3);
     }
   } else if (out.type == 1) {
-    // Controllo: nessun payload LLC, la lunghezza serve solo ai limiti.
+    
     out.headerLen = 10;
   } else {
     out.headerLen = 24;
@@ -421,26 +421,26 @@ struct EapolInfo {
   uint8_t sta[6] = {};
 };
 
-// Bit standard del Key Information field (802.11 / wpa_supplicant):
-// 0x0007 = versione, 0x0008 = pairwise, 0x0040 = install, 0x0080 = ACK,
-// 0x0100 = MIC, 0x0200 = secure, 0x1000 = key data cifrata.
-// Key Information, Key Data Length e Replay Counter sono big-endian
-// (WPA_GET_BE16/BE64), non little-endian come i campi radiotap.
+
+
+
+
+
 bool parseEapol(const uint8_t* d, size_t n, bool dataPad, EapolInfo& out) {
   out = EapolInfo{};
   IeeeInfo ie;
   if (!parseIeee(d, n, dataPad, ie) || ie.type != 2) {
     return false;
   }
-  // Frame protetto: il payload LLC e' cifrato, non e' un EAPOL leggibile.
+  
   if ((d[1] & 0x40) != 0) {
     return false;
   }
-  // WDS: direzione AP/STA ambigua, meglio non produrre hash sbagliati.
+  
   if (ie.toDs && ie.fromDs) {
     return false;
   }
-  // A-MSDU: il payload non inizia con LLC/SNAP.
+  
   if (ie.qos && ie.qosOffset + 2 <= n && (d[ie.qosOffset] & 0x80) != 0) {
     return false;
   }
@@ -491,13 +491,13 @@ bool parseEapol(const uint8_t* d, size_t n, bool dataPad, EapolInfo& out) {
   out.encrypted = (out.keyInfo & 0x1000) != 0;
 
   if (ie.toDs && !ie.fromDs) {
-    std::memcpy(out.bssid, d + 4, 6);   // addr1 = BSSID/AP
-    std::memcpy(out.sta, d + 10, 6);    // addr2 = STA
+    std::memcpy(out.bssid, d + 4, 6);   
+    std::memcpy(out.sta, d + 10, 6);    
   } else if (!ie.toDs && ie.fromDs) {
-    std::memcpy(out.bssid, d + 10, 6);  // addr2 = BSSID/AP
-    std::memcpy(out.sta, d + 4, 6);     // addr1 = STA
+    std::memcpy(out.bssid, d + 10, 6);  
+    std::memcpy(out.sta, d + 4, 6);     
   } else {
-    std::memcpy(out.bssid, d + 16, 6);  // addr3 = BSSID
+    std::memcpy(out.bssid, d + 16, 6);  
     std::memcpy(out.sta, d + 10, 6);
   }
   return true;
@@ -527,7 +527,7 @@ bool parseBeaconSsid(const uint8_t* d, size_t n, uint8_t bssid[6], uint8_t ssid[
         return false;
       }
       if (len == 0) {
-        return false;  // SSID nascosto
+        return false;  
       }
       std::memcpy(ssid, d + pos + 2, len);
       std::memcpy(bssid, d + 16, 6);
@@ -565,9 +565,9 @@ bool findPmkid(const EapolInfo& info, uint8_t out[16]) {
   return false;
 }
 
-// ---------------------------------------------------------------------------
-// Tabelle SSID / nonce / M2 in attesa
-// ---------------------------------------------------------------------------
+
+
+
 
 struct SsidEntry {
   uint8_t bssid[6] = {};
@@ -632,7 +632,7 @@ class NonceCache {
       if (item.m3 == m3 && item.replay == info.replay &&
           std::memcmp(item.bssid, info.bssid, 6) == 0 &&
           std::memcmp(item.sta, info.sta, 6) == 0) {
-        // Retransmissione: si tiene il primo ANonce visto per quel replay.
+        
         return;
       }
     }
@@ -701,9 +701,9 @@ void addPending(std::vector<PendingM2>& pending, const EapolInfo& info) {
   pending.push_back(item);
 }
 
-// ---------------------------------------------------------------------------
-// Utility percorsi
-// ---------------------------------------------------------------------------
+
+
+
 
 bool endsWithNoCase(const std::string& text, const char* suffix) {
   const size_t len = std::strlen(suffix);
@@ -730,11 +730,11 @@ std::string stripExtension(const std::string& path) {
   return path.substr(0, dot);
 }
 
-}  // namespace
+}  
 
-// ---------------------------------------------------------------------------
-// Reader
-// ---------------------------------------------------------------------------
+
+
+
 
 Reader::~Reader() {
   close();
@@ -754,13 +754,13 @@ bool Reader::open(const std::string& path, bool preferSD) {
 
   const uint32_t magicLe = readLe32(global_);
   if (magicLe == 0xA1B2C3D4) {
-    bigEndian_ = false;  // microsecondi, little endian
+    bigEndian_ = false;  
   } else if (magicLe == 0xA1B23C4D) {
-    bigEndian_ = false;  // nanosecondi, little endian
+    bigEndian_ = false;  
   } else if (magicLe == 0xD4C3B2A1) {
-    bigEndian_ = true;   // microsecondi, big endian
+    bigEndian_ = true;   
   } else if (magicLe == 0x4D3CB2A1) {
-    bigEndian_ = true;   // nanosecondi, big endian
+    bigEndian_ = true;   
   } else {
     close();
     return false;
@@ -840,7 +840,7 @@ bool Reader::readRecord(uint32_t offset, bool& oversized) {
   const uint32_t origLen = read32(header + 12, bigEndian_);
 
   if (inclLen > kMaxFrameBytes) {
-    // Record troppo grande: lo saltiamo senza caricarlo.
+    
     oversized = true;
     const uint64_t next = static_cast<uint64_t>(offset) + kPcapRecordSize + inclLen;
     if (next > fileSize_) {
@@ -895,9 +895,9 @@ void Reader::parsePayload() {
       if (linkType_ == kLinkRadiotap) {
         trust = true;
       } else if (linkType_ == kLinkIeee80211) {
-        // Alcune catture (comprese quelle del firmware) dichiarano 105 ma
-        // includono il radiotap: lo si riconosce da versione/pad/lunghezza e
-        // dal fatto che subito dopo deve iniziare un frame 802.11 valido.
+        
+        
+        
         trust = rtLen + 2 <= rawLen_ && (buffer_[rtLen] & 0x03) == 0;
       }
       if (trust) {
@@ -905,8 +905,8 @@ void Reader::parsePayload() {
         const bool parsed = parseRadiotap(buffer_.data(), rawLen_, rt);
         frameOff_ = rtLen;
         frameLen_ = rawLen_ - rtLen;
-        // Solo per il linktype radiotap puro l'FCS dichiarato e' affidabile:
-        // il firmware scrive 105 e rimuove gia' l'FCS prima del salvataggio.
+        
+        
         if (linkType_ == kLinkRadiotap && parsed && rt.fcs && frameLen_ >= 4) {
           frameLen_ -= 4;
         }
@@ -981,9 +981,9 @@ bool Reader::readAt(uint32_t offset, PcapFrame& out) {
   return true;
 }
 
-// ---------------------------------------------------------------------------
-// Conversione hc22000
-// ---------------------------------------------------------------------------
+
+
+
 
 bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
                       HcStats& stats, bool preferSD, const ProgressFn& progress) {
@@ -999,7 +999,7 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
   }
   const size_t pcapSize = reader.fileSize();
 
-  // Prima passata: SSID dei beacon e delle probe response.
+  
   SsidMap ssids;
   PcapFrame frame;
   uint32_t totalFrames = 0;
@@ -1026,7 +1026,7 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
     }
   }
 
-  // Seconda passata: PMKID e handshake.
+  
   if (!reader.open(pcapPath, preferSD)) {
     return false;
   }
@@ -1063,8 +1063,8 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
   };
 
   while (reader.next(frame)) {
-    // parsePayload() ha gia' classificato il frame: evitare una seconda
-    // parseEapol() su tutti i frame non EAPOL dimezza il lavoro della passata.
+    
+    
     if (!reader.isEapol()) {
       if (progress && (++counter & 0x3F) == 0) {
         if (!progress(1, reader.position(), pcapSize)) {
@@ -1079,13 +1079,13 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
       ++result.eapol;
 
       if (info.pairwise && info.ack && !info.install) {
-        // Messaggio 1: possibile PMKID nel key data (non cifrato).
+        
         uint8_t pmkid[16];
         if (findPmkid(info, pmkid)) {
           const SsidEntry* ssid = ssids.find(info.bssid);
           if (ssid == nullptr || ssid->len == 0) {
-            // Senza ESSID la riga non e' verificabile da hashcat: non
-            // scriverla, come nel collector live.
+            
+            
             ++result.skippedNoEssid;
           } else {
             const std::string line =
@@ -1101,7 +1101,7 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
         }
 
         nonces.add(info, false);
-        // M1 puo' arrivare dopo M2 per riordino: prova ad accoppiare subito.
+        
         for (size_t i = 0; i < pending.size();) {
           const PendingM2& m2 = pending[i];
           if (m2.replay == info.replay &&
@@ -1126,7 +1126,7 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
           break;
         }
       } else if (info.pairwise && info.ack && info.install) {
-        // Messaggio 3: fornisce l'ANonce per un M2 gia' visto.
+        
         nonces.add(info, true);
         for (size_t i = 0; i < pending.size();) {
           const PendingM2& m2 = pending[i];
@@ -1153,9 +1153,9 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
         }
       } else if (info.pairwise && !info.ack && info.micSet && !info.secure &&
                  info.keyDataLen > 0) {
-        // Messaggio 2: EAPOL del client (key data = RSN/WPA IE), ANonce da M1/M3.
-        // Il key data non vuoto distingue M2 da M4; il bit Secure aggiunge una
-        // seconda barriera contro i falsi M4.
+        
+        
+        
         uint8_t messagePair = 0x00;
         const uint8_t* nonceAp =
             nonces.find(false, info.bssid, info.sta, info.replay);
@@ -1195,15 +1195,15 @@ bool convertToHc22000(const std::string& pcapPath, const std::string& outPath,
     stats = result;
     return false;
   }
-  // Anche senza hash il file resta: e' l'output richiesto dall'operazione
-  // (0 byte se non e' stato trovato nulla).
+  
+  
   stats = result;
   return true;
 }
 
-// ---------------------------------------------------------------------------
-// Estrazione EAPOL
-// ---------------------------------------------------------------------------
+
+
+
 
 bool extractEapol(const std::string& inPath, const std::string& outPath,
                   HcStats& stats, bool preferSD, const ProgressFn& progress) {
@@ -1275,9 +1275,9 @@ bool extractEapol(const std::string& inPath, const std::string& outPath,
   return true;
 }
 
-// ---------------------------------------------------------------------------
-// Cattura live
-// ---------------------------------------------------------------------------
+
+
+
 
 struct LiveCollector::Impl {
   struct Event {
@@ -1297,7 +1297,7 @@ struct LiveCollector::Impl {
     uint8_t bssid[6] = {};
     uint8_t len = 0;
     uint8_t text[32] = {};
-    uint32_t seen = 0;  // ultimo frame in cui il BSSID e' stato visto (LRU)
+    uint32_t seen = 0;  
   };
 
   Event events[kMaxLiveEntries];
@@ -1335,8 +1335,8 @@ struct LiveCollector::Impl {
     if (ssidCount < kMaxLiveSsids) {
       slot = ssidCount++;
     } else {
-      // Tabella piena: si sostituisce il BSSID visto meno di recente, cosi'
-      // l'AP dell'handshake non viene espulso dai beacon di reti di passaggio.
+      
+      
       for (uint16_t i = 1; i < kMaxLiveSsids; ++i) {
         if (ssids[i].seen < ssids[slot].seen) {
           slot = i;
@@ -1375,7 +1375,7 @@ struct LiveCollector::Impl {
           return false;
         }
       } else if (item.replay == event.replay) {
-        // M1/M3 ripetuto: si conserva il primo nonce.
+        
         return true;
       }
     }
@@ -1403,7 +1403,7 @@ struct LiveCollector::Impl {
       if (parseRadiotap(payload, len, rt)) {
         dataPad = rt.dataPad;
       }
-      // L'FCS e' gia' stato tolto da snifferCb prima della copia nel ring.
+      
     }
     if (n < 2) {
       return false;
@@ -1488,7 +1488,7 @@ struct LiveCollector::Impl {
       }
       const Ssid* ssid = findSsid(event.bssid);
       if (ssid == nullptr || ssid->len == 0) {
-        // Senza ESSID hashcat non puo' verificare la riga: non scriverla.
+        
         ++result.skippedNoEssid;
         continue;
       }
@@ -1592,9 +1592,9 @@ size_t LiveCollector::entries() const {
   return impl_ ? impl_->count : 0;
 }
 
-// ---------------------------------------------------------------------------
-// Utility pubbliche
-// ---------------------------------------------------------------------------
+
+
+
 
 bool isPcapName(const std::string& name) {
   return endsWithNoCase(name, ".pcap");
@@ -1622,4 +1622,4 @@ std::string eapolPcapPath(const std::string& pcapPath) {
   return stripExtension(pcapPath) + "_eapol.pcap";
 }
 
-}  // namespace pcaptools
+}  

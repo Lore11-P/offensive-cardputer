@@ -18,7 +18,7 @@ void drawLine(const std::string& title, const std::string& line) {
     display::push();
 }
 
-}  // namespace
+}  
 
 void runWifiSetup() {
     std::string ssid;
@@ -64,4 +64,4 @@ void runWifiSetup() {
     ui::message("WiFi", {"Connesso a", ssid}, "Impostazioni");
 }
 
-}  // namespace orbit_app
+}  

@@ -20,7 +20,7 @@ namespace {
 constexpr int kCols = 19;
 constexpr int kRows = 11;
 constexpr int kTile = 10;
-constexpr int kFieldX = (240 - kCols * kTile) / 2;  // 25
+constexpr int kFieldX = (240 - kCols * kTile) / 2;  
 constexpr int kFieldY = 20;
 
 const uint16_t kWall = 0x001F;
@@ -182,7 +182,7 @@ void loadLevel() {
             }
         }
     }
-    // Le caselle di partenza non devono nascondere pellet sotto gli attori.
+    
     const int clearCols[5] = {9, 9, 10, 6, 12};
     const int clearRows[5] = {7, 3, 3, 5, 5};
     for (int i = 0; i < 5; ++i) {
@@ -502,7 +502,7 @@ void handleInput(const navigation::EventData& ev) {
     }
 }
 
-}  // namespace
+}  
 
 void runPacman() {
     g_best = scores::best("pacman");
@@ -552,7 +552,7 @@ void runPacman() {
 
             if (now >= g_pauseUntil) {
                 if (g_pelletsLeft == 0) {
-                    // Il record si salva a morte o su ESC, non a ogni livello.
+                    
                     if (static_cast<uint32_t>(g_score) > g_best) {
                         g_best = static_cast<uint32_t>(g_score);
                     }
@@ -577,6 +577,6 @@ void runPacman() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

@@ -24,7 +24,7 @@ constexpr int kHudH = 18;
 constexpr int kPlayTop = 24;
 constexpr int kRadius = 4;
 
-// Terreno: una quota ogni 2 px, cosi' 3 piattaforme restano definite.
+
 constexpr int kCols = 120;
 constexpr int kColStep = 2;
 constexpr int kPadCount = 3;
@@ -43,9 +43,9 @@ constexpr float kPi = 3.14159265f;
 constexpr float kDeg = 57.29578f;
 
 struct Pad {
-    int start = 0;  // prima colonna del pianale
-    int width = 0;  // colonne piatte
-    int y = 110;    // quota della superficie
+    int start = 0;  
+    int width = 0;  
+    int y = 110;    
 };
 
 struct Ship {
@@ -53,7 +53,7 @@ struct Ship {
     float y = 0.0f;
     float vx = 0.0f;
     float vy = 0.0f;
-    float angle = 0.0f;  // 0 = muso in alto, positivo = orario
+    float angle = 0.0f;  
     float fuel = kFuelMax;
 };
 
@@ -70,7 +70,7 @@ uint8_t limitStep(uint8_t value, int reference) {
         std::max(reference - 4, std::min(reference + 4, static_cast<int>(value))));
 }
 
-// Un solo tono ogni 100 ms: vale per atterraggio e schianto.
+
 void beep(uint32_t& lastMs, uint32_t now, float freq, uint32_t ms) {
     if (now - lastMs < 100) {
         return;
@@ -158,7 +158,7 @@ void drawShip(const Ship& ship, bool flame, uint32_t now) {
     const int cy = iround(ship.y);
     const float sa = sinf(ship.angle);
     const float ca = cosf(ship.angle);
-    const float dx = -sa;  // asse coda
+    const float dx = -sa;  
     const float dy = ca;
 
     if (flame) {
@@ -211,7 +211,7 @@ void drawOverlay(const char* title, uint16_t color, const char* line1, const cha
     display::textCentered(y + 61, "ESC=esci", display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runLander() {
     static uint8_t heights[kCols];
@@ -222,7 +222,7 @@ void runLander() {
     navigation::waitRelease();
 
     for (;;) {
-        // Profilo del suolo: passeggiata casuale dolce, poi 3 pianali piatti.
+        
         int level = 112;
         for (int i = 0; i < kCols; ++i) {
             level += static_cast<int>(esp_random() % 5) - 2;
@@ -245,7 +245,7 @@ void runLander() {
             }
         }
 
-        // Raccorda i bordi dei pianali senza toccarli: niente pareti verticali.
+        
         for (int i = 1; i < kCols; ++i) {
             if (padId[i] == 0) {
                 heights[i] = limitStep(heights[i], heights[i - 1]);
@@ -265,7 +265,7 @@ void runLander() {
         Phase phase = Phase::Fly;
         int attemptsLeft = 3;
         uint32_t score = 0;
-        // Il record si scrive una volta sola a fine partita o su ESC.
+        
         uint32_t pendingScore = 0;
         const auto persist = [&] {
             if (pendingScore > 0 && !scores::submit("lander", pendingScore)) {
@@ -307,7 +307,7 @@ void runLander() {
 
                 float turn = 0.0f;
                 if (ev.type == navigation::Event::Left) {
-                    turn -= 0.08f;  // scatto per tap, oltre alla rotazione continua
+                    turn -= 0.08f;  
                 } else if (ev.type == navigation::Event::Right) {
                     turn += 0.08f;
                 }
@@ -390,7 +390,7 @@ void runLander() {
                         lastFrame = millis();
                     } else {
                         persist();
-                        break;  // nuova partita, nuovo terreno
+                        break;  
                     }
                 }
             }
@@ -441,6 +441,6 @@ void runLander() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

@@ -4,8 +4,8 @@
 #include <cctype>
 #include <cstdint>
 
-// Regole del gioco degli scacchi, indipendenti da Arduino/display, cosi' da
-// poter essere verificate anche su host (perft).
+
+
 namespace chess {
 
 constexpr int kSquares = 64;
@@ -30,9 +30,9 @@ struct Move {
 
 struct Position {
     char board[kSquares];
-    int8_t side = 1;      // 1 = bianco, -1 = nero
-    uint8_t castle = 0;   // 1 WK, 2 WQ, 4 BK, 8 BQ
-    int8_t ep = -1;       // casa di en passant
+    int8_t side = 1;      
+    uint8_t castle = 0;   
+    int8_t ep = -1;       
     uint16_t halfmove = 0;
 };
 
@@ -164,7 +164,7 @@ inline void makeMove(Position& pos, const Move& mv) {
     const bool pawnMove = (type == 'P');
     bool capture = (captured != '.');
 
-    // Cattura en passant: il pedone catturato non e' sulla casa di arrivo.
+    
     if (pawnMove && captured == '.' && to == pos.ep &&
         colOf(from) != colOf(to)) {
         const int capSq = (pos.side == 1) ? (to + 8) : (to - 8);
@@ -176,7 +176,7 @@ inline void makeMove(Position& pos, const Move& mv) {
     pos.board[to] = piece;
     pos.board[from] = '.';
 
-    // Arrocco: il re si sposta di due colonne, la torre lo segue.
+    
     if (type == 'K' && (to - from == 2 || from - to == 2)) {
         if (to == 62) {
             pos.board[61] = pos.board[63];
@@ -193,7 +193,7 @@ inline void makeMove(Position& pos, const Move& mv) {
         }
     }
 
-    // Promozione automatica a donna.
+    
     const int toRow = rowOf(to);
     if (pawnMove && (toRow == 0 || toRow == 7)) {
         pos.board[to] = white ? 'Q' : 'q';
@@ -334,9 +334,9 @@ inline int genPseudo(const Position& pos, Move* out) {
                     out[n++] = mkMove(sq, to);
                 }
             }
-            // Arrocco: si verifica lo scacco simulando il re sulle case
-            // di partenza, transito e arrivo (evita il caso del re che fa
-            // da schermo a una torre avversaria).
+            
+            
+            
             auto safeOn = [&](int square) {
                 Position copy = pos;
                 copy.board[sq] = '.';
@@ -482,4 +482,4 @@ inline int negamax(const Position& pos, int depth, int alpha, int beta,
     return best;
 }
 
-}  // namespace chess
+}  

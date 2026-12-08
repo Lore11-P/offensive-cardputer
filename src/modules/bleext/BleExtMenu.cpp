@@ -25,6 +25,6 @@ void runMenu() {
   menu.run(true);
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

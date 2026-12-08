@@ -124,8 +124,8 @@ std::string baseName(const std::string& path) {
     return name;
 }
 
-// Database su microSD: /ir/<categoria>/<marca>/<file>.ir. LittleFS (e le
-// vecchie SD) usano /ir/<marca>: quell'albero resta visibile dentro TV.
+
+
 struct CategoryDef {
     const char* dir;
     const char* label;
@@ -179,9 +179,9 @@ std::string brandFromPath(const std::string& path) {
     return path.substr(second + 1, third - second - 1);
 }
 
-// Cartelle di marca della categoria. Per TV si aggiunge il vecchio albero
-// piatto: se la marca esiste gia' in /ir/TV i file dei due alberi vengono
-// fusi da listRemotes() senza duplicati.
+
+
+
 std::vector<Brand> categoryBrands(int category) {
     std::vector<Brand> out;
     for (const auto& name : storage::list(categoryPath(category), true)) {
@@ -217,10 +217,10 @@ bool isIrFile(const std::string& name) {
     return id.size() > 3 && id.substr(id.size() - 3) == ".IR";
 }
 
-// Una sola enumerazione per cartella: il file appena elencato esiste per
-// costruzione, quindi l'exists() per-file era un doppio lookup inutile.
-// Entry.onSd porta con se' il backend, cosi' openRead non prova LittleFS per
-// i ~2.000 file che stanno solo sulla microSD.
+
+
+
+
 std::vector<Remote> listRemotes(const Brand& brand) {
     std::vector<Remote> out;
     std::vector<std::string> seen;
@@ -240,19 +240,19 @@ std::vector<Remote> listRemotes(const Brand& brand) {
     };
     collect(categoryPath(brand.category) + "/" + brand.name);
     if (brand.category == kCategoryTv) {
-        collect("/ir/" + brand.name);  // vecchio albero piatto
+        collect("/ir/" + brand.name);  
     }
     return out;
 }
 
-// --- Cache RAM della sessione ----------------------------------------------
-// Conteggi e visibilita' delle categorie costano un'enumerazione per marca.
-// Si calcolano una volta e restano validi finche' la SD non cambia o
-// runDatabaseInfo() non chiede un refresh esplicito. Una sola categoria in
-// cache: la piu' grande (343 marche) occupa ~12 KB, compatibile col parser.
+
+
+
+
+
 struct CategorySnapshot {
     std::vector<Brand> brands;
-    std::vector<uint16_t> counts;  // parallelo a brands
+    std::vector<uint16_t> counts;  
     int category = -1;
     bool valid = false;
 };
@@ -294,7 +294,7 @@ const CategorySnapshot& categorySnapshot(int category) {
     return g_snapshot;
 }
 
-// Una categoria senza file non deve comparire nel menu.
+
 bool categoryHasFiles(int category) {
     syncCache();
     if (!g_categoryChecked[category]) {
@@ -302,7 +302,7 @@ bool categoryHasFiles(int category) {
         for (const auto& brand : categoryBrands(category)) {
             if (!listRemotes(brand).empty()) {
                 found = true;
-                break;  // basta una marca non vuota
+                break;  
             }
         }
         g_categoryChecked[category] = true;
@@ -330,8 +330,8 @@ constexpr const char* kFavoriteNamespace = "ir-fav";
 constexpr const char* kFavoriteKey = "list";
 constexpr size_t kMaxFavorites = 20;
 
-// Il backend fa parte del preferito: se la microSD non e' inserita il path
-// SD non deve essere scartato come "file inesistente".
+
+
 enum class FavoriteBackend : uint8_t { Unknown, LittleFs, Sd };
 
 struct Favorite {
@@ -365,7 +365,7 @@ std::vector<Favorite> loadFavorites() {
             favorite.backend = FavoriteBackend::LittleFs;
             favorite.path = line.substr(4);
         } else {
-            favorite.path = line;  // formato precedente, backend sconosciuto
+            favorite.path = line;  
         }
         if (!favorite.path.empty()) {
             out.push_back(std::move(favorite));
@@ -392,9 +392,9 @@ void saveFavorites(const std::vector<Favorite>& favorites) {
     }
 }
 
-// I preferiti stanno in NVS: si leggono una volta per sessione e si
-// aggiornano in RAM a ogni toggle. Prima isFavorite() riapriva l'NVS per ogni
-// voce del menu (una lettura per telecomando).
+
+
+
 bool g_favoritesReady = false;
 std::vector<Favorite> g_favorites;
 
@@ -416,8 +416,8 @@ bool isFavorite(const std::string& path) {
 
 enum class FavoriteResult { Added, Removed, Full };
 
-// true = il preferito va tenuto. Un backend non montato non e' una prova che
-// il file non esista: si potra' verificare quando la SD torna disponibile.
+
+
 bool favoriteAlive(const Favorite& favorite) {
     switch (favorite.backend) {
         case FavoriteBackend::Sd:
@@ -467,15 +467,15 @@ FavoriteResult toggleFavorite(const std::string& path) {
 }
 
 std::string favoriteHint(const std::string& path) {
-    // I tasti rapidi sono ispirati a Ultimate-Remote, che permette di inviare
-    // i comandi principali senza scorrere l'elenco.
+    
+    
     return isFavorite(path) ? "P M +/- C X   F=togli   `=esci"
                             : "P M +/- C X   F=aggiungi   `=esci";
 }
 
-// Ultimo telecomando aperto: riprenderlo e' un tasto in meno rispetto a
-// navigare marca -> modello ogni volta. Il valore e' in RAM: NVS si scrive
-// solo quando cambia davvero.
+
+
+
 constexpr const char* kLastKey = "last";
 
 bool g_lastReady = false;
@@ -507,9 +507,9 @@ void saveLastRemote(const std::string& path) {
     }
 }
 
-// --- Tasti rapidi del telecomando ------------------------------------------
-// Nome "compattato": minuscolo, senza spazi e underscore, cosi' che "Vol_up",
-// "VOL +" e "Volume+" finiscano tutti sulla stessa chiave di ricerca.
+
+
+
 std::string compactName(const std::string& value) {
     std::string out;
     for (char c : lower(value)) {
@@ -552,7 +552,7 @@ const std::vector<const char*>* shortcutNames(char key) {
     }
 }
 
-// Prima uguaglianza esatta, poi contenimento: cosi' "Vol+" vince su "Volume giu".
+
 int findCommandByName(const std::vector<IrCommand>& commands,
                       const std::vector<const char*>& names) {
     for (int pass = 0; pass < 2; ++pass) {
@@ -574,7 +574,7 @@ int findCommandByName(const std::vector<IrCommand>& commands,
     return -1;
 }
 
-// Parser senza stream: niente seconda copia del file in RAM.
+
 uint32_t parseHexBytes(const char* value) {
     uint32_t result = 0;
     uint8_t shift = 0;
@@ -648,25 +648,25 @@ uint64_t encodeKaseikyo(uint32_t address, uint32_t command) {
     return data;
 }
 
-// Limiti del parser: un file .ir ostile o corrotto non deve esaurire la SRAM.
-// Il tetto richiesto e' 128 comandi, ma openFile() ne mostra solo 100:
-// fermarsi prima evita di allocare comandi che verrebbero scartati.
+
+
+
 constexpr size_t kMaxParsedCommands = 128;
 constexpr size_t kMaxMenuCommands = 100;
 constexpr size_t kParsedCommandsLimit =
     kMaxMenuCommands < kMaxParsedCommands ? kMaxMenuCommands : kMaxParsedCommands;
-// Un comando raw oltre 512 valori non viene inviato: un frame troncato
-// sembrerebbe valido ma il dispositivo non risponderebbe.
+
+
 constexpr size_t kMaxRawValues = 512;
-// Tetto complessivo per file (~32 KB di uint16): copre i telecomandi con
-// molti tasti raw senza saturare l'heap. Oltre il budget i comandi sono [n/d].
+
+
 constexpr size_t kMaxRawBudget = 16384;
-// Riga massima letta: 512 valori da 5 cifre + spazi stanno in ~3 KB.
+
 constexpr size_t kMaxIrLine = 3584;
-// Un .ir oltre 64 KB viene rifiutato con un messaggio esplicito.
+
 constexpr size_t kMaxIrFileBytes = 65536;
-// Il parser puo' arrivare a ~36 KB (budget raw + riga) e poi serve il menu:
-// sotto 64 KB liberi si rischia l'allocazione fallita.
+
+
 constexpr uint32_t kMinIrHeap = 64 * 1024;
 
 void trimInPlace(std::string& value) {
@@ -686,7 +686,7 @@ void trimInPlace(std::string& value) {
     }
 }
 
-// true se il comando supera il limite: il chiamante lo marca [n/d].
+
 bool parseRawValues(const char* value, std::vector<uint16_t>& out, size_t limit) {
     out.reserve(std::min(limit, out.size() + 128));
     const char* p = value;
@@ -704,8 +704,8 @@ bool parseRawValues(const char* value, std::vector<uint16_t>& out, size_t limit)
             continue;
         }
         p = end;
-        // Un valore fuori range va saturato, non scartato: toglierlo
-        // sbilancerebbe la parita' mark/space e corromperebbe tutta la cornice.
+        
+        
         if (parsed <= 0) {
             continue;
         }
@@ -719,8 +719,8 @@ bool parseRawValues(const char* value, std::vector<uint16_t>& out, size_t limit)
 
 Protocol protocolFromName(const std::string& name, uint16_t& bits) {
     const std::string id = upper(name);
-    // Solo varianti che sappiamo generare con la lunghezza corretta: inviare
-    // NEC42 o Samsung36 come frame a 32 bit produrrebbe un falso successo.
+    
+    
     if (id == "NEC" || id == "NECEXT") {
         bits = 32;
         return Protocol::Nec;
@@ -750,7 +750,7 @@ Protocol protocolFromName(const std::string& name, uint16_t& bits) {
         return Protocol::Rc5;
     }
     if (id == "RC5X") {
-        // RC5X usa un bit di comando in piu' (14 bit totali).
+        
         bits = 14;
         return Protocol::Rc5;
     }
@@ -788,8 +788,8 @@ void finalizeCommand(IrCommand& command) {
     }
 }
 
-// Legge il File a blocchi e restituisce una riga per volta: il file completo
-// non viene mai copiato in RAM.
+
+
 class IrLineReader {
 public:
     explicit IrLineReader(File& file) : file_(file) {}
@@ -824,8 +824,8 @@ public:
 
 private:
     File& file_;
-    // 1 KB: su un .ir da 60 KB le read scendono da ~235 a ~59. Il buffer vive
-    // nello stack di parseIrFile, che ha margine (stack task 16 KB).
+    
+    
     char chunk_[1024];
     size_t len_ = 0;
     size_t pos_ = 0;
@@ -980,8 +980,8 @@ bool sendProtocol(Protocol protocol, uint32_t address, uint32_t command,
             return true;
         }
         case Protocol::Sony: {
-            // SIRC20: 5 bit device + 8 bit extended, entrambi nell'address
-            // Flipper (device nei bit bassi).
+            
+            
             uint16_t device = static_cast<uint16_t>(address & 0xFFFF);
             uint16_t extended = 0;
             if (bits == 20) {
@@ -1102,7 +1102,7 @@ void openFile(const std::string& path, const std::string& title,
                          ? " [raw >512]"
                          : " [n/d]";
         }
-        // Riferimento, non copia: un comando raw puo' valere 512 uint16.
+        
         menu.addItem(label, "ir",
                      [&commands, i] {
                          const IrCommand& command = commands[i];
@@ -1137,8 +1137,8 @@ void openFile(const std::string& path, const std::string& title,
             return true;
         }
 
-        // Tasti rapidi: spostano la selezione sul comando corrispondente e lo
-        // inviano subito (ENTER ripete senza cercarlo nell'elenco).
+        
+        
         const char key = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         const std::vector<const char*>* names = shortcutNames(key);
         if (names == nullptr) {
@@ -1221,8 +1221,8 @@ void runScanner(const Brand& brand) {
     }
 
     ensureSender();
-    // Lo scanner manda un comando ogni pochi secondi: senza Hold il timeout di
-    // inattivita' spegnerebbe il dispositivo a meta' scansione.
+    
+    
     powertimer::Hold hold;
     navigation::waitRelease();
 
@@ -1468,8 +1468,8 @@ void runRemotes() {
     menu.run(true);
 }
 
-// Ricerca su tutto il database .ir, ispirata alla ricerca per nome di
-// Ultimate-Remote: evita di navigare marca -> modello per trovare un codice.
+
+
 void runSearch() {
     std::vector<textinput::Field> fields = {
         {"Cerca marca o modello", "", 24, false, false},
@@ -1482,8 +1482,8 @@ void runSearch() {
         return;
     }
 
-    // Quota per categoria e per marca, poi merge round-robin: "samsung" non
-    // deve esaurire il cap nella sola categoria TV.
+    
+    
     constexpr size_t kMaxResults = 40;
     constexpr size_t kPerCategory = 10;
     constexpr size_t kPerBrand = 3;
@@ -1586,7 +1586,7 @@ void drawTvBg(const char* brand, int index, int total, int cycle) {
 }
 
 void runTvBg() {
-    // Sessione di monitoraggio: il timer di spegnimento non deve interromperla.
+    
     powertimer::Hold hold;
     if (!ui::confirm("TV-B-Gone",
                      {"Spegne televisori nelle vicinanze.",
@@ -1677,7 +1677,7 @@ void runJammer() {
 #endif
 }
 
-}  // namespace
+}  
 
 void runDatabaseInfo() {
     display::clear(display::kPaper);
@@ -1688,8 +1688,8 @@ void runDatabaseInfo() {
 
     size_t counts[kCategoryCount] = {};
     size_t total = 0;
-    // Refresh esplicito: "Database IR" e' la verifica reale del contenuto,
-    // quindi rilegge l'albero e ripristina la cache per i menu successivi.
+    
+    
     invalidateCache();
     for (size_t c = 0; c < kCategoryCount; ++c) {
         counts[c] = categoryFileCount(static_cast<int>(c));
@@ -1715,7 +1715,7 @@ void runDatabaseInfo() {
 void runMenu() {
     MenuManager menu("Infrarossi", "Menu principale");
     menu.setCarousel();
-    // Ripresa rapida: ultimo telecomando aperto, se il file esiste ancora.
+    
     const std::string last = loadLastRemote();
     if (!last.empty() && storage::exists(last)) {
         const std::string label = favoriteLabel(last);
@@ -1752,6 +1752,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace ir
+}  
 
-#endif  // ENABLE_MODULE_IR
+#endif  

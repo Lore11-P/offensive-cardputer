@@ -27,7 +27,7 @@ namespace sd_module {
 namespace {
 
 constexpr size_t kMaxViewBytes = 12288;
-// Stesso limite della versione precedente: nessuna parte di file in meno.
+
 constexpr size_t kMaxLines = 1024;
 
 std::string joinPath(const std::string& base, const std::string& name) {
@@ -40,8 +40,8 @@ std::string joinPath(const std::string& base, const std::string& name) {
     return base + "/" + name;
 }
 
-// Spezza una riga in segmenti da maxChars senza costruire copie intermedie
-// del file: la memoria usata e' solo quella delle righe visibili.
+
+
 void appendWrapped(std::vector<std::string>& out, const char* data, size_t len,
                    size_t maxChars) {
     if (len == 0) {
@@ -56,8 +56,8 @@ void appendWrapped(std::vector<std::string>& out, const char* data, size_t len,
 void showFile(const std::string& path) {
     navigation::waitRelease();
     std::string text;
-    // readText() e' false anche quando il file supera kMaxViewBytes: in quel
-    // caso mostra la parte letta invece di rifiutare il file.
+    
+    
     if (!storage::readText(path, text, kMaxViewBytes, true) && text.empty()) {
         ui::message("Apri file", {"!Impossibile leggere il file.", path}, "SD > Sfoglia");
         return;
@@ -126,15 +126,15 @@ void browse(const std::string& path) {
                     "SD");
         return;
     }
-    // Ogni livello annidato tiene vivi un MenuManager e le sue lambda sul
-    // loopTask (16 KB): un albero profondo lo farebbe esaurire.
+    
+    
     static int depth = 0;
     if (depth >= 8) {
         ui::message("Sfoglia SD", {"!Cartelle troppo annidate."}, "SD");
         return;
     }
 
-    // Tetto al vettore: una cartella con migliaia di file esaurirebbe l'heap.
+    
     bool truncated = false;
     std::vector<storage::Entry> entries = storage::listEntries(path, true, 200, &truncated);
     MenuManager menu("Sfoglia", path == "/" ? "SD" : path);
@@ -186,8 +186,8 @@ void takeScreenshot() {
         return;
     }
     storage::mkdir("/screenshots", true);
-    // millis() riparte da zero a ogni avvio: senza un suffisso casuale uno
-    // screenshot nuovo poteva sovrascrivere quello di una sessione precedente.
+    
+    
     char path[64];
     std::snprintf(path, sizeof(path), "/screenshots/shot_%08lX.bmp",
                   static_cast<unsigned long>(esp_random()));
@@ -206,7 +206,7 @@ void backupConfig() {
     const bool ok = storage::writeText("/backup/config.json", config::toJson(), true);
 
 #if GAMES_ANY
-    // I record scritti su LittleFS senza card finiscono su SD prima del backup.
+    
     games::scores::mergeBackends();
 #endif
     std::string scores;
@@ -248,8 +248,8 @@ void showScores() {
         }
         start = end + 1;
     }
-    // Il file non e' piu' ordinato alfabeticamente (una volta lo era per via
-    // della std::map): si ordina qui, cosi' la schermata resta identica.
+    
+    
     for (size_t i = 1; i < lines.size(); ++i) {
         std::string key = std::move(lines[i]);
         size_t j = i;
@@ -265,7 +265,7 @@ void showScores() {
     ui::message("Punteggi", lines, backend);
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("SD", "Menu principale");
@@ -279,6 +279,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace sd_module
+}  
 
-#endif  // ENABLE_MODULE_SD
+#endif  

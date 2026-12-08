@@ -22,7 +22,7 @@ namespace {
 
 constexpr size_t kLineMax = 96;
 
-// Prefisso fisso: le risposte si distinguono dai log sullo stesso canale.
+
 void reply(const char* fmt, ...) {
     std::printf("[DBG] ");
     va_list args;
@@ -108,7 +108,7 @@ void cmdRun(const char* arg) {
         return;
     }
     std::string path = arg;
-    // Nome semplice -> /littlefs/games/<nome>.wren; un percorso resta invariato.
+    
     if (path.find('/') == std::string::npos) {
         path = std::string(orbit_store::kGamesDir) + "/" + path;
         if (path.size() < 5 ||
@@ -148,8 +148,8 @@ void handleLine(const char* line) {
     }
 }
 
-// Con il driver installato legge a blocchi con timeout 20 ms. Senza driver la
-// VFS del console e' non bloccante: si interroga stdin e si cede la CPU.
+
+
 int readInput(char* buf, size_t size) {
     if (usb_serial_jtag_is_driver_installed()) {
         const int n = usb_serial_jtag_read_bytes(buf, size, pdMS_TO_TICKS(20));
@@ -184,7 +184,7 @@ void consoleTask(void*) {
     }
 }
 
-}  // namespace
+}  
 
 void begin() {
     static bool started = false;
@@ -196,4 +196,4 @@ void begin() {
                             nullptr, 0);
 }
 
-}  // namespace orbit_debug
+}  

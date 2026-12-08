@@ -26,7 +26,7 @@ constexpr int kBoardX = 61;
 constexpr int kBoardY = 28;
 
 struct Board {
-    int value[kCells] = {0};  // -1 mina, 0..8 mine adiacenti
+    int value[kCells] = {0};  
     bool open[kCells] = {false};
     bool flag[kCells] = {false};
     bool placed = false;
@@ -87,7 +87,7 @@ bool reveal(Board& board, int col, int row) {
         return false;
     }
 
-    // Pila a dimensione fissa: al massimo una voce per cella, nessun heap.
+    
     int stack[kCells];
     bool queued[kCells] = {false};
     int top = 0;
@@ -195,7 +195,7 @@ void drawGameOver(bool won, uint32_t seconds, uint32_t wins) {
     display::textCentered(y + 35, "INVIO=riprova  `=esci", display::kMuted, 0);
 }
 
-}  // namespace
+}  
 
 void runMinesweeper() {
     uint32_t wins = scores::best("mines");
@@ -278,6 +278,6 @@ void runMinesweeper() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

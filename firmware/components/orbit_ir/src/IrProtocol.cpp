@@ -107,9 +107,9 @@ uint8_t reverseBits8(uint8_t value) {
     return value;
 }
 
-// Flipper scrive address/command come byte esadecimali in ordine little-endian:
-// "04 00 00 00" -> 0x04. Un singolo token piu' lungo di un byte e' gia' il
-// valore completo (es. "0x1234").
+
+
+
 uint32_t parseHexBytes(const char* value) {
     uint32_t result = 0;
     int shift = 0;
@@ -195,8 +195,8 @@ Protocol protocolFromName(const std::string& name) {
     return Protocol::Unsupported;
 }
 
-// Aggiunge i valori di una riga data: al comando. true se il budget/limite
-// e' stato superato (il comando diventa non inviabile).
+
+
 bool addRawValues(const char* value, IrCommand& command, size_t& budget) {
     const char* p = value;
     while (*p != '\0') {
@@ -236,7 +236,7 @@ void normalizeRaw(IrCommand& command) {
     if (hasNegative) {
         return;
     }
-    // Flipper raw positivo: mark, space, mark, space...
+    
     for (size_t i = 1; i < command.raw.size(); i += 2) {
         command.raw[i] = -command.raw[i];
     }
@@ -334,8 +334,8 @@ void addSpace(std::vector<int32_t>& out, uint32_t usec) {
     }
 }
 
-// Riproduce IRsend::sendGeneric(): header, bit MSB-first, footer, gap fino
-// alla lunghezza minima del messaggio.
+
+
 void appendGeneric(std::vector<int32_t>& out, uint32_t hdrMark,
                    uint32_t hdrSpace, uint32_t oneMark, uint32_t oneSpace,
                    uint32_t zeroMark, uint32_t zeroSpace, uint32_t footMark,
@@ -371,7 +371,7 @@ void appendGeneric(std::vector<int32_t>& out, uint32_t hdrMark,
     }
 }
 
-// Riproduce IRsend::sendRC5(): 14 bit Manchester, primi due bit di start.
+
 void appendRc5(std::vector<int32_t>& out, uint16_t data, int bits,
                uint32_t minLength) {
     bool fieldBit = true;
@@ -446,7 +446,7 @@ bool contains(const std::string& haystack, const char* needle) {
     return haystack.find(needle) != std::string::npos;
 }
 
-}  // namespace
+}  
 
 ParsedFile parseIrFile(const std::string& path) {
     ParsedFile result;
@@ -478,7 +478,7 @@ ParsedFile parseIrFile(const std::string& path) {
     bool active = false;
     bool typeRaw = false;
     std::string protocolName;
-    // Budget complessivo per file: 16 KB di durate raw.
+    
     constexpr size_t kRawBudgetValues = 4096;
     size_t rawBudget = kRawBudgetValues;
 
@@ -521,13 +521,13 @@ ParsedFile parseIrFile(const std::string& path) {
         } else if (startsWith(line, "name:")) {
             flush();
             current.name = trim(line.substr(5));
-            // Un nome ostile non deve diventare una label da 16 KB.
+            
             if (current.name.size() > 48) {
                 current.name.resize(48);
             }
             active = true;
         } else if (!active) {
-            // Filetype/Version e commenti prima del primo name:.
+            
         } else if (startsWith(line, "type:")) {
             typeRaw = upper(trim(line.substr(5))) == "RAW";
         } else if (startsWith(line, "protocol:")) {
@@ -546,11 +546,11 @@ ParsedFile parseIrFile(const std::string& path) {
                 current.frequency = static_cast<uint32_t>(value);
             }
         } else if (startsWith(line, "duty_cycle:")) {
-            // La portante e' fissa al 38 kHz / 33%: il valore e' ignorato.
+            
         } else if (startsWith(line, "data:")) {
             if (typeRaw &&
                 addRawValues(line.c_str() + 5, current, rawBudget)) {
-                // Il comando e' gia' marcato troncato.
+                
             }
         } else if (typeRaw &&
                    (std::isdigit(static_cast<unsigned char>(line[0])) ||
@@ -725,4 +725,4 @@ int quickKeyScore(const std::string& name, char key) {
     }
 }
 
-}  // namespace orbit_ir
+}  

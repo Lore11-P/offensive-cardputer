@@ -1,6 +1,6 @@
 #pragma once
-// Host stub: NVS is absent on the host, so every read misses and every write
-// pretends to succeed. The protocol paths under test do not touch NVS.
+
+
 
 #include <stddef.h>
 

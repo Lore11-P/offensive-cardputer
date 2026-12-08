@@ -1,5 +1,5 @@
-// OrbitOS 3.0 — entry point ESP-IDF.
-// M1: Home portata dal firmware 2.x, tre voci (Store, Giochi, Impostazioni).
+
+
 
 #include <cstdio>
 #include <cerrno>
@@ -50,9 +50,9 @@ volatile size_t g_diagHead = 0;
 volatile size_t g_diagTail = 0;
 volatile size_t g_diagDropped = 0;
 
-// Callback del task NimBLE: copia e basta, il parsing gira nel main task.
-// Image slices take the fast path: they are stored in the reassembly slots
-// here, so a burst can never overflow this queue.
+
+
+
 void diagRx(const uint8_t* data, size_t len) {
     if (len == 0) {
         return;
@@ -72,9 +72,9 @@ void diagRx(const uint8_t* data, size_t len) {
     }
     ++g_diagHead;
 }
-}  // namespace
+}  
 
-// Sessione BitChat headless: annuncia, risponde e stampa tutto su seriale.
+
 static void bitchatDiag() {
     esp_log_level_set("NimBLE", ESP_LOG_DEBUG);
     orbit_bitchat::Identity identity;
@@ -103,7 +103,7 @@ static void bitchatDiag() {
     uint16_t fragLastLogged = 0;
     uint16_t imgGot = 0;
     uint16_t imgTotal = 0;
-    for (int tick = 0; tick < 60000; ++tick) {  // ~600 s con delay(10)
+    for (int tick = 0; tick < 60000; ++tick) {  
         orbit_bitchat::imageDrainParked();
         while (g_diagTail != g_diagHead) {
             DiagFrame frame;
@@ -119,8 +119,8 @@ static void bitchatDiag() {
                 continue;
             }
             if (in.isFragment) {
-                // Only signed slices reach here; unsigned slices are already
-                // stored by imageAcceptWire() in diagRx().
+                
+                
                 orbit_bitchat::imageAcceptFragment(in);
                 continue;
             }
@@ -149,8 +149,8 @@ static void bitchatDiag() {
 
         if (orbit_bitchat::imageReady()) {
             char path[64] = {};
-            // imageSave consumes the transfer and restores sprite/SD itself,
-            // so there is no imageReset() here.
+            
+            
             const bool saved = orbit_bitchat::imageSave(path, sizeof(path));
             ESP_LOGI(TAG, "BITCHAT saved=%d path=%s free=%u largest=%u", saved ? 1 : 0, path,
                      static_cast<unsigned>(esp_get_free_heap_size()),
@@ -240,8 +240,8 @@ static void diagStore() {
         return;
     }
     const orbit_store::GameInfo& game = catalog.front();
-    // Forza il download anche se il file e' gia' presente: testa HTTP, SHA-256
-    // e scrittura atomica su SD.
+    
+    
     if (!orbit_store::downloadGame(game, &error)) {
         ESP_LOGE(TAG, "DIAG download FAILED: %s", error.c_str());
         return;
@@ -255,7 +255,7 @@ static void diagStore() {
 extern "C" void app_main(void) {
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        // La NVS attuale e' quella di OrbitOS 2.x: non va cancellata.
+        
         ESP_LOGW(TAG, "NVS non inizializzabile (%s): riapro senza erase",
                  esp_err_to_name(err));
     } else if (err != ESP_OK) {

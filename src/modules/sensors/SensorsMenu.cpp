@@ -26,12 +26,12 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr float kRadToDeg = 57.2957795f;
-constexpr uint32_t kFrameMs = 33;       // ~30 Hz per livella/goniometro/pedometro
-constexpr uint32_t kTorchFrameMs = 40;  // 25 Hz bastano per il lampeggio SOS
-constexpr uint32_t kSaveMs = 60000;     // NVS: mai a ogni passo
+constexpr uint32_t kFrameMs = 33;       
+constexpr uint32_t kTorchFrameMs = 40;  
+constexpr uint32_t kSaveMs = 60000;     
 constexpr uint32_t kSosUnitMs = 120;
 
-// --- ingressi/uscite comuni -------------------------------------------------
+
 
 void drawPanel() {
     auto& d = display::g();
@@ -70,8 +70,8 @@ bool imuRead(float& ax, float& ay, float& az) {
     if (!M5.Imu.getAccel(&ax, &ay, &az)) {
         return false;
     }
-    // Z positiva verso l'alto: la livella funziona anche se il sensore e'
-    // montato ruotato o il dispositivo e' appoggiato a faccia in giu'.
+    
+    
     if (az < 0.0f) {
         ax = -ax;
         ay = -ay;
@@ -80,8 +80,8 @@ bool imuRead(float& ax, float& ay, float& az) {
     return true;
 }
 
-// Forza il layout orizzontale standard (rotazione 1) e ripristina la
-// rotazione scelta dall'utente all'uscita.
+
+
 uint8_t g_savedRotation = 1;
 bool g_rotationOverridden = false;
 bool g_torchUsed = false;
@@ -99,7 +99,7 @@ void exitLandscape() {
     }
 }
 
-// --- Livella ----------------------------------------------------------------
+
 
 void drawLevelFrame(float roll, float pitch, bool zeroSet, bool flashZero) {
     display::clear(display::C(display::T_bg));
@@ -125,7 +125,7 @@ void drawLevelFrame(float roll, float pitch, bool zeroSet, bool flashZero) {
         d.drawLine(x1, y1, x2, y2, display::C(display::T_line2));
     }
 
-    // 25 gradi a fondo scala; oltre, la bolla resta sul bordo.
+    
     float nx = -roll / 25.0f;
     float ny = pitch / 25.0f;
     const float len = sqrtf(nx * nx + ny * ny);
@@ -221,7 +221,7 @@ void runLevel() {
     }
 }
 
-// --- Goniometro -------------------------------------------------------------
+
 
 void runGoniometer() {
     if (!imuEnsure()) {
@@ -326,11 +326,11 @@ void runGoniometer() {
     }
 }
 
-// --- Pedometro --------------------------------------------------------------
+
 
 uint32_t epochDayNow() {
     const time_t now = time(nullptr);
-    // Orologio non sincronizzato (nessun modulo fa NTP oggi).
+    
     if (now < 1700000000) {
         return 0;
     }
@@ -352,9 +352,9 @@ void runPedometer() {
     bool savedDayValid = nvs && prefs.getUChar("dayValid", day != 0 ? 1 : 0) != 0;
     uint32_t baseUp = nvs ? prefs.getUInt("up", 0) : 0;
 
-    // Contatore da boot: al primo ingresso di questo boot aggiunge il tempo
-    // gia' trascorso dall'accensione; le riaperture aggiungono il tempo
-    // trascorso a schermata chiusa. Il tempo a device spento non e' contato.
+    
+    
+    
     static bool s_bootAccounted = false;
     static uint32_t s_lastUpMs = 0;
     if (!s_bootAccounted) {
@@ -370,9 +370,9 @@ void runPedometer() {
     bool pendingSave = false;
     const uint32_t today = epochDayNow();
     if (today != 0) {
-        // Il contatore "pending" raccoglie i passi fatti mentre il giorno non
-        // era noto. Al primo giorno valido non va azzerato: viene attribuito
-        // a oggi (o sommato, se l'ultimo giorno noto e' gia' oggi).
+        
+        
+        
         if (savedDayValid && day != 0 && day == today) {
             steps += pending;
         } else {
@@ -387,7 +387,7 @@ void runPedometer() {
         pendingSave = true;
     }
 
-    uint8_t buckets[20] = {0};  // 20 x 3 s = ultimo minuto
+    uint8_t buckets[20] = {0};  
     uint32_t bucketStart = millis();
     float gravity = 1.0f;
     bool armed = true;
@@ -421,8 +421,8 @@ void runPedometer() {
         lastSave = millis();
     };
 
-    // 24 h di uptime senza una data valida: il fallback parte dal boot e
-    // azzera i passi quando la finestra scade.
+    
+    
     if (!todayKnown && upNow() >= 86400) {
         steps = 0;
         pending = 0;
@@ -443,8 +443,8 @@ void runPedometer() {
         }
         uint32_t now = millis();
 
-        // La tastiera e' solidale all'IMU: ogni tasto (anche una freccia)
-        // sospende il conteggio per 350 ms.
+        
+        
         if (ev.type != navigation::Event::None || M5Cardputer.Keyboard.isPressed() != 0) {
             lastKeyMs = now;
         }
@@ -468,7 +468,7 @@ void runPedometer() {
                 notice = "AZZERATO";
                 noticeUntil = millis() + 1500;
             }
-            nextFrame = 0;  // ridisegna subito dopo la finestra modale
+            nextFrame = 0;  
             now = millis();
         }
 
@@ -485,7 +485,7 @@ void runPedometer() {
             continue;
         }
 
-        // Rotazione della finestra del grafico (non tocca la NVS).
+        
         if (now - bucketStart >= 3000) {
             const uint32_t n = (now - bucketStart) / 3000;
             if (n >= 20) {
@@ -499,8 +499,8 @@ void runPedometer() {
 
         const float mag = sqrtf(ax * ax + ay * ay + az * az);
         if (lastSampleMs == 0 || now - lastSampleMs > 1000) {
-            // Primo campione o rientro da una pausa lunga (sospensione):
-            // riallinea la gravita' senza contare un falso passo.
+            
+            
             gravity = mag;
             armed = true;
             lastSampleMs = now;
@@ -523,25 +523,25 @@ void runPedometer() {
                         lastStepMs = now;
                         flashUntil = now + 250;
                         armed = false;
-                        powertimer::activity();  // camminare tiene sveglia la UI
+                        powertimer::activity();  
                     }
                 } else if (dev < 0.03f) {
                     armed = true;
                 }
             } else if (dev < 0.03f) {
-                armed = true;  // dopo la digitazione si riparte da fermo
+                armed = true;  
             }
         }
 
-        // Rollover giornaliero: data di sistema se disponibile, altrimenti
-        // 24 h di uptime (contatore da boot); il reset manuale resta sempre.
+        
+        
         if (now - lastDayCheck >= 30000) {
             lastDayCheck = now;
             const uint32_t currentDay = epochDayNow();
             if (currentDay != 0) {
                 if (!todayKnown) {
-                    // Primo sync NTP: il contatore raccolto senza data non va
-                    // azzerato, viene attribuito al giorno appena acquisito.
+                    
+                    
                     if (savedDayValid && day != 0 && day == currentDay) {
                         steps += pending;
                     } else {
@@ -555,7 +555,7 @@ void runPedometer() {
                     sessionStart = now;
                     save();
                 } else if (day != currentDay) {
-                    steps = 0;  // mezzanotte
+                    steps = 0;  
                     pending = 0;
                     day = currentDay;
                     savedDayValid = true;
@@ -578,7 +578,7 @@ void runPedometer() {
             }
         }
 
-        // Scrittura NVS periodica, mai a ogni passo.
+        
         if (nvs && now - lastSave >= kSaveMs) {
             save();
         }
@@ -638,7 +638,7 @@ void runPedometer() {
     prefs.end();
 }
 
-// --- Torcia -----------------------------------------------------------------
+
 
 struct TorchColor {
     uint8_t r;
@@ -655,9 +655,9 @@ const TorchColor kTorchColors[] = {
 };
 constexpr uint8_t kTorchColorCount = 3;
 
-// Lascia il LED nero ma riporta la luminosita' al default M5Unified (63).
-// M5.Led e' un singleton condiviso con ESP-NOW: azzerare la luminosita'
-// spegnerebbe per sempre i colori degli altri moduli.
+
+
+
 void ledTorchOff() {
     if (!M5.Led.isEnabled()) {
         return;
@@ -687,8 +687,8 @@ bool sosLit(uint32_t elapsedMs) {
 
 void runTorch() {
     navigation::waitRelease();
-    // Allinea il timeout globale al nostro conteggio: cosi' il LED viene
-    // spento prima che powertimer::powerOff() blocchi il loop.
+    
+    
     powertimer::activity();
     g_torchUsed = true;
     ledTorchOff();
@@ -705,8 +705,8 @@ void runTorch() {
     int lastLit = -1;
 
     const uint32_t timeoutMs = powertimer::timeoutSeconds() * 1000UL;
-    // Il LED si spegne 1 s prima della sospensione: powerOff() blocca il loop
-    // dentro navigation::poll(), quindi non si puo' aspettare l'ultimo istante.
+    
+    
     const uint32_t cutLeadMs = timeoutMs > 3000 ? 1000 : 0;
     const uint8_t baseBrightness = M5Cardputer.Display.getBrightness();
 
@@ -714,7 +714,7 @@ void runTorch() {
         const bool on = lit && !standby && brightness > 0;
         if (!on) {
             if (lastLit != 0) {
-                // Il nero basta a spegnere: la luminosita' resta invariata.
+                
                 M5.Led.setAllColor(static_cast<uint8_t>(0), static_cast<uint8_t>(0),
                                    static_cast<uint8_t>(0));
                 lastColor = -2;
@@ -740,8 +740,8 @@ void runTorch() {
         uint32_t now = millis();
 
         if (standby && now - beforePoll > 1000) {
-            // powerOff() ha bloccato il loop: il tasto di risveglio vale gia'
-            // come riaccensione, non serve una seconda pressione.
+            
+            
             standby = false;
             lastActivity = now;
             powertimer::activity();
@@ -754,7 +754,7 @@ void runTorch() {
         if (ev.type != navigation::Event::None) {
             lastActivity = now;
             if (standby) {
-                standby = false;  // il tasto successivo riaccende la torcia
+                standby = false;  
                 powertimer::activity();
             }
         }
@@ -762,8 +762,8 @@ void runTorch() {
             lastActivity = now;
         }
 
-        // Spegne il LED prima della sospensione: powertimer::tick() gira dentro
-        // navigation::poll() e puo' bloccare a lungo in powerOff().
+        
+        
         if (!standby && timeoutMs != 0 && now - lastActivity + cutLeadMs >= timeoutMs) {
             standby = true;
             applyLed(false);
@@ -772,8 +772,8 @@ void runTorch() {
             standby = true;
             applyLed(false);
         }
-        // Seconda rete: se la UI e' gia' attenuata dal powertimer, il LED va
-        // spento subito anche se il timeout software non e' scattato.
+        
+        
         if (!standby && baseBrightness > 16 &&
             M5Cardputer.Display.getBrightness() < baseBrightness) {
             standby = true;
@@ -852,7 +852,7 @@ void runTorch() {
     ledTorchOff();
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     g_torchUsed = false;
@@ -866,14 +866,14 @@ void runMenu() {
     menu.setHint("ESC=indietro  ENTER=apri");
     menu.run(true);
 
-    // Difesa in profondita' solo se la torcia e' stata aperta: non
-    // inizializzare il driver LED per chi non l'ha usata.
+    
+    
     if (g_torchUsed) {
         ledTorchOff();
     }
     exitLandscape();
 }
 
-}  // namespace sensors
+}  
 
-#endif  // ENABLE_MODULE_SENSORS
+#endif  

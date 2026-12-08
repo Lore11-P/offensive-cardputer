@@ -15,4 +15,4 @@ void setTheme(uint8_t id);
 void setRotation(uint8_t index);
 void setNickname(const std::string& value);
 
-}  // namespace orbit_settings
+}  

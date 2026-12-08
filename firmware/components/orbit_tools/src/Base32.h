@@ -7,8 +7,8 @@
 
 namespace orbit_tools {
 
-// RFC 4648 Base32, case-insensitive. Spazi e '-' sono ignorati come
-// separatori di comodo; '=' e' ammesso solo come padding finale.
+
+
 inline bool base32Decode(const std::string& text, uint8_t* out, size_t capacity,
                          size_t& outLen) {
     uint32_t buffer = 0;
@@ -58,4 +58,4 @@ inline bool base32Valid(const std::string& text) {
     return ok;
 }
 
-}  // namespace orbit_tools
+}  

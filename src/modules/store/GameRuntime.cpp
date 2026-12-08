@@ -28,7 +28,7 @@
 namespace store {
 namespace {
 
-// Preludio fisso: l'unica superficie che un gioco puo' usare.
+
 const char kPrelude[] =
     "class Game {\n"
     "  foreign static width\n"
@@ -96,7 +96,7 @@ void resetError() {
     g_errorLen = 0;
 }
 
-// Le firme Wren non tipizzano gli argomenti: valida prima di leggerli.
+
 double num(WrenVM* vm, int slot) {
     return wrenGetSlotType(vm, slot) == WREN_TYPE_NUM ? wrenGetSlotDouble(vm, slot) : 0.0;
 }
@@ -218,8 +218,8 @@ void gameFrame(WrenVM* vm) {
     g_select = ev.type == navigation::Event::Select;
 
     if (ev.type == navigation::Event::Back || navigation::backPressed()) {
-        // Nessuna allocazione in uscita: un'eventuale stringa "exit" puo'
-        // fallire proprio quando l'heap e' pieno.
+        
+        
         g_exitRequested = true;
         wrenSetSlotBool(vm, 0, false);
         wrenAbortFiber(vm, 0);
@@ -254,7 +254,7 @@ void gameBeep(WrenVM* vm) {
         }
         double ms = num(vm, 2);
         if (ms < 1.0) {
-            ms = 1.0;  // tone(_,0) in M5Unified significa repeat infinito
+            ms = 1.0;  
         }
         if (ms > 60000.0) {
             ms = 60000.0;
@@ -324,9 +324,9 @@ std::vector<std::string> errorLines() {
     return lines;
 }
 
-// Il framebuffer viene ripristinato dal task UI dopo la morte del task Wren,
-// quando lo stack da 32 KB e' gia' stato liberato.
-}  // namespace
+
+
+}  
 
 static bool runGameInner(const std::string& path) {
     WrenInterpretResult result = WREN_RESULT_RUNTIME_ERROR;
@@ -345,17 +345,17 @@ static bool runGameInner(const std::string& path) {
         return false;
     }
 
-    // BLE, decoder audio e framebuffer full-screen sono gia' stati liberati da
-    // runGame() prima di dare il via a questo task: qui resta il gate.
+    
+    
     const uint32_t freeHeap = ESP.getFreeHeap();
     const uint32_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     diag::log("gate free=%uKB blk=%uKB", freeHeap / 1024, largest / 1024);
-    // Wren non ha un percorso di errore per l'OOM (una realloc NULL diventa
-    // un fault): sotto questa soglia il gioco non parte. Misure sul device:
-    // servono ~78 KB per la VM e ~37 KB per compilare/eseguire un gioco da
-    // 5-6 KB, quindi 136 KB liberi lasciano >=15 KB di margine. Il blocco
-    // contiguo minimo e' basso perche' lo stack del task e' gia' stato
-    // ritagliato dal blocco piu' grande prima di questo controllo.
+    
+    
+    
+    
+    
+    
     if (freeHeap < 136 * 1024 || largest < 24 * 1024) {
         char detail[64];
         std::snprintf(detail, sizeof(detail), "free=%uKB blk=%uKB", freeHeap / 1024,
@@ -365,8 +365,8 @@ static bool runGameInner(const std::string& path) {
         return false;
     }
 
-    // Il codice resta vivo solo durante l'interpretazione: la capacita' e'
-    // esattamente il file + preludio, non il limite massimo di 8 KB.
+    
+    
     {
         diag::log("reserve start size=%u pre=%u", static_cast<unsigned>(fileSize),
                   static_cast<unsigned>(sizeof(kPrelude)));
@@ -457,7 +457,7 @@ struct GameJob {
 
 void gameTask(void* arg) {
     GameJob* job = static_cast<GameJob*>(arg);
-    // Aspetta che il task della UI abbia liberato framebuffer e decoder.
+    
     xSemaphoreTake(g_gameGo, portMAX_DELAY);
     job->ok = runGameInner(*job->path);
     diag::log("task stack_free=%u heap=%u min=%u",
@@ -468,34 +468,34 @@ void gameTask(void* arg) {
     vTaskDelete(nullptr);
 }
 
-}  // namespace
+}  
 
 bool runGame(const std::string& path) {
     if (g_gameDone != nullptr) {
-        // Un gioco alla volta: la UI e' bloccante.
+        
         return false;
     }
-    // Il WiFi/TLS dello Store non serve al gioco: spegnerlo dal task della UI
-    // (non dal task Wren) prima di allocare stack e VM.
+    
+    
     wifisetup::disconnect();
     delay(50);
 
-    // La console diagnostica tiene uno stack dedicato: via prima del gate, cosi'
-    // il gioco vede esattamente la memoria del firmware di produzione.
+    
+    
     diagconsole::pause();
 
-    // Semafori e task vanno creati PRIMA di liberare il framebuffer: una
-    // allocazione anche di poche decine di byte dentro il suo blocco da 64 KB
-    // lo spezza, e a fine partita il framebuffer non e' piu' riallocabile
-    // (heap libero ma nessun blocco contiguo abbastanza grande).
+    
+    
+    
+    
     g_gameDone = xSemaphoreCreateBinary();
     g_gameGo = xSemaphoreCreateBinary();
     GameJob job;
     job.path = &path;
-    // Stack dedicato: il compilatore Wren e' ricorsivo (una struct Compiler da
-    // ~2 KB per livello: funzione, metodo, blocco) e i 16 KB del loopTask non
-    // bastano. Misurato sul device: ~12 KB nel caso peggiore. Il task viene
-    // distrutto a fine partita.
+    
+    
+    
+    
     const bool ready = g_gameDone != nullptr && g_gameGo != nullptr &&
                        xTaskCreatePinnedToCore(gameTask, "wren-game", 32 * 1024, &job,
                                                1, nullptr, 1) == pdPASS;
@@ -513,8 +513,8 @@ bool runGame(const std::string& path) {
         return false;
     }
 
-    // Libera tutto ciò che non serve al gioco: BLE, decoder audio e
-    // framebuffer full-screen.
+    
+    
     if (NimBLEDevice::getInitialized()) {
         NimBLEDevice::deinit(true);
         diag::log("BLE deinit heap=%u", static_cast<unsigned>(ESP.getFreeHeap()));
@@ -528,8 +528,8 @@ bool runGame(const std::string& path) {
     xSemaphoreGive(g_gameGo);
 
     xSemaphoreTake(g_gameDone, portMAX_DELAY);
-    // Lascia al task il tempo di eseguire vTaskDelete e liberare lo stack da
-    // 32 KB; solo allora il framebuffer da 65 KB puo' essere riallocato.
+    
+    
     vTaskDelay(pdMS_TO_TICKS(10));
     diag::log("restore pre free=%u blk8=%u blkDMA=%u",
               static_cast<unsigned>(ESP.getFreeHeap()),
@@ -548,4 +548,4 @@ bool runGame(const std::string& path) {
     return job.ok;
 }
 
-}  // namespace store
+}  

@@ -24,7 +24,7 @@ std::string printable(const std::string& text) {
     return out;
 }
 
-}  // namespace
+}  
 
 bool nvsReadString(const char* key, std::string& out) {
     out.clear();
@@ -130,7 +130,7 @@ bool textInput(const std::string& title, const std::string& parent, const std::s
             display::g().drawFastHLine(8, 39, display::width() - 16,
                                        display::C(display::T_line));
 
-            // Cursore in coda; il valore e' mandato a capo ogni 32 caratteri.
+            
             std::string shown = printable(value);
             shown.push_back('_');
             for (int line = 0; line < 3; ++line) {
@@ -180,4 +180,4 @@ bool textInput(const std::string& title, const std::string& parent, const std::s
     }
 }
 
-}  // namespace orbit_tools
+}  

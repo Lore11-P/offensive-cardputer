@@ -15,7 +15,7 @@ Preferences g_prefs;
 Settings g_settings;
 bool g_ready = false;
 constexpr const char* kNamespace = "cardputer-fw";
-constexpr uint32_t kConfigMagic = 0x43504631;  // "CPF1"
+constexpr uint32_t kConfigMagic = 0x43504631;  
 
 uint8_t clampBrightness(int value) {
     return static_cast<uint8_t>(std::max(10, std::min(255, value)));
@@ -30,10 +30,10 @@ uint16_t clampU16(int value, int lo, int hi) {
 }
 
 uint16_t snapSleepTimeout(uint16_t seconds) {
-    // 0 = disattivato; gli altri valori sono quelli proposti in Impostazioni.
+    
     static const uint16_t kAllowed[] = {0, 30, 60, 120, 300, 600, 900, 1800};
     if (seconds > 1800) {
-        seconds = 1800;  // fuori scala: massimo, mai 0
+        seconds = 1800;  
     }
     for (uint16_t value : kAllowed) {
         if (seconds <= value) {
@@ -87,7 +87,7 @@ void applyDefaults() {
 }
 
 void refreshCompiledModules() {
-    // Un modulo non compilato non deve mai risultare attivo a runtime.
+    
     const Module modules[] = {Module::Ble,   Module::Wifi, Module::Ir,  Module::Games,
                               Module::Settings, Module::Sd, Module::Radar, Module::Radio,
                               Module::Chat, Module::Music, Module::BadUsb, Module::PcapTools,
@@ -102,8 +102,8 @@ void refreshCompiledModules() {
     }
 }
 
-// Variante senza save(): usata da setModuleEnabled e da applyJson per fare un
-// solo commit NVS invece di uno per chiave.
+
+
 void applyModuleEnabled(Module module, bool enabled) {
     uint16_t bit = 0;
     if (module == Module::Settings) {
@@ -118,7 +118,7 @@ void applyModuleEnabled(Module module, bool enabled) {
         g_settings.modules &= static_cast<uint16_t>(~bit);
     }
 }
-}  // namespace
+}  
 
 void begin() {
     applyDefaults();
@@ -130,8 +130,8 @@ void begin() {
     }
 
     if (g_prefs.getUInt("magic", 0) != kConfigMagic) {
-        // Primo avvio: prova a importare /config.json, poi salva i default
-        // (save() scrive anche la magic, niente scritture ridondanti).
+        
+        
         if (storage::exists("/config.json")) {
             importFromFile();
         }
@@ -155,9 +155,9 @@ void begin() {
             snapSleepTimeout(g_prefs.getUShort("sleep_s", 120));
         g_settings.radarSensitivity =
             static_cast<uint8_t>(std::max(1, std::min(5, static_cast<int>(g_prefs.getUChar("radar_s", 3)))));
-        // Buffer fisso abbastanza largo per qualsiasi valore creato dalla UI
-        // (la sanificazione taglia poi a kChatNicknameMax). Una chiave
-        // mancante lascia il buffer vuoto e il sanificatore applica il default.
+        
+        
+        
         char storedNickname[64] = {};
         g_prefs.getString("chat_nick", storedNickname, sizeof(storedNickname));
         g_settings.chatNickname = sanitizeChatNickname(storedNickname);
@@ -194,8 +194,8 @@ bool save() {
     check(g_prefs.putUShort("ir_tvd", g_settings.irTvbgDelayMs));
     check(g_prefs.putUShort("sleep_s", g_settings.sleepTimeoutSec));
     check(g_prefs.putUChar("radar_s", g_settings.radarSensitivity));
-    // putString() ritorna strlen(): 0 e' anche il valore legittimo di una
-    // stringa vuota, quindi l'esito si puo' valutare solo se non e' vuota.
+    
+    
     auto checkString = [&ok](size_t wrote, const std::string& value) {
         if (wrote == 0 && !value.empty()) {
             ok = false;
@@ -218,7 +218,7 @@ void reset() {
     refreshCompiledModules();
     if (g_ready) {
         g_prefs.clear();
-        // save() riscrive tutte le chiavi, magic compresa.
+        
         save();
     }
 }
@@ -284,8 +284,8 @@ bool moduleCompiled(Module module) {
 }
 
 bool moduleEnabled(Module module) {
-    // Impostazioni non deve mai poter essere disattivato (ne' da NVS ne' da
-    // JSON): sarebbe l'unico modo per rendere il menu irraggiungibile.
+    
+    
     if (module == Module::Settings) {
         return moduleCompiled(module);
     }
@@ -443,8 +443,8 @@ bool applyJson(const char* json, size_t len) {
     g_settings.rotation = clampRotation(doc["rotation"] | g_settings.rotation);
     g_settings.theme = static_cast<uint8_t>(
         std::min(6, static_cast<int>(doc["theme"] | g_settings.theme)));
-    // Stesso aggancio al set di timeout ammessi del setter, ma senza il
-    // commit NVS: il save() finale copre tutte le chiavi modificate.
+    
+    
     g_settings.sleepTimeoutSec = snapSleepTimeout(static_cast<uint16_t>(
         doc["sleep_timeout_sec"] | g_settings.sleepTimeoutSec));
 
@@ -523,4 +523,4 @@ bool importFromFile(const char* path) {
     return applyJson(json.c_str(), json.size());
 }
 
-}  // namespace config
+}  

@@ -88,7 +88,7 @@ void trim(std::string& text) {
     text = text.substr(begin, end - begin);
 }
 
-}  // namespace
+}  
 
 void reload() {
     g_count = 0;
@@ -176,8 +176,8 @@ bool isProtected(const uint8_t bssid[6], const char* ssid, uint8_t ssidLen) {
         }
         if (item.hasSsid) {
             if (ssid == nullptr || ssidLen == 0) {
-                // Voce solo-SSID contro un AP nascosto: fail-closed. Se la voce
-                // ha un BSSID, il confronto sopra e' gia' sufficiente.
+                
+                
                 if (!item.hasBssid) {
                     return true;
                 }
@@ -213,8 +213,8 @@ bool add(const uint8_t bssid[6], const char* ssid, uint8_t ssidLen) {
     }
     std::string text;
     if (storage::exists(kPath, true)) {
-        // Fail-closed: un file esistente ma non leggibile per intero non deve
-        // essere riscritto con la sola nuova voce (perderebbe le protezioni).
+        
+        
         if (!storage::readText(kPath, text, 4096, true)) {
             return false;
         }
@@ -242,4 +242,4 @@ bool add(const uint8_t bssid[6], const char* ssid, uint8_t ssidLen) {
     return true;
 }
 
-}  // namespace netguard
+}  

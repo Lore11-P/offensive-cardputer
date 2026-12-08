@@ -16,10 +16,10 @@ constexpr const char* kTag = "store-http";
 constexpr const char* kAllowedPrefix =
     "https://raw.githubusercontent.com/Lore11-P/offensive-cardputer/main/store/";
 
-}  // namespace
+}  
 
-// GET con TLS verificato (CA bundle) e tetto di dimensione. Solo URL dello
-// store ufficiale: il catalogo non puo' puntare altrove.
+
+
 bool httpGet(const std::string& url, std::string& out, size_t maxBytes,
              std::string* error) {
     if (url.rfind(kAllowedPrefix, 0) != 0) {
@@ -96,4 +96,4 @@ bool httpGet(const std::string& url, std::string& out, size_t maxBytes,
     return ok;
 }
 
-}  // namespace orbit_store
+}  

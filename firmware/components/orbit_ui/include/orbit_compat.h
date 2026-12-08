@@ -1,8 +1,8 @@
 #pragma once
 
-// Shim minimale per riusare il codice UI del firmware 2.x sotto ESP-IDF.
-// Fornisce solo cio' che la UI usava di Arduino/M5: tempo, canvas, batteria,
-// tastiera. Il display e' il pannello LovyanGFX di orbit_hal.
+
+
+
 
 #include <cstdint>
 

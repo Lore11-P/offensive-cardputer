@@ -2,10 +2,10 @@
 
 #include <Arduino.h>
 
-// Payload BLE di esempio per i test di advertising.
-// I dati sono strutture AD complete (length, type, value): non aggiungere
-// prefissi. I modelli Apple/Fast Pair cambiano nel tempo: aggiorna gli ID
-// per ottenere i popup sui dispositivi piu' recenti.
+
+
+
+
 namespace ble {
 
 struct BlePayload {
@@ -26,14 +26,14 @@ const uint8_t kAppleAirPodsGen2[] = APPLE_ADV(0x0f);
 const uint8_t kAppleAirPodsGen3[] = APPLE_ADV(0x13);
 const uint8_t kAppleAirPodsPro2[] = APPLE_ADV(0x14);
 
-// Google Fast Pair: UUID 0xFE2C + model ID di esempio (0x9C0D4A).
+
 const uint8_t kFastPair[] = {
-    0x02, 0x01, 0x06,                                      // flags
-    0x03, 0x03, 0x2c, 0xfe,                                // UUID 0xFE2C
-    0x06, 0x16, 0x2c, 0xfe, 0x9c, 0x0d, 0x4a,              // service data
+    0x02, 0x01, 0x06,                                      
+    0x03, 0x03, 0x2c, 0xfe,                                
+    0x06, 0x16, 0x2c, 0xfe, 0x9c, 0x0d, 0x4a,              
 };
 
-// Microsoft Swift Pair.
+
 const uint8_t kSwiftPair[] = {
     0x02, 0x01, 0x06,
     0x06, 0xff, 0x06, 0x00, 0x03, 0x01, 0x80,
@@ -53,7 +53,7 @@ const uint8_t kSwiftPairMouse[] = {
     0x0e, 0x09, 'S', 'u', 'r', 'f', 'a', 'c', 'e', ' ', 'M', 'o', 'u', 's', 'e',
 };
 
-// Samsung (manufacturer ID 0x0075) con nome Galaxy Buds2.
+
 const uint8_t kSamsung[] = {
     0x02, 0x01, 0x06,
     0x09, 0xff, 0x75, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00,
@@ -91,4 +91,4 @@ const BlePayload kSamsungPayloads[] = {
     {"Galaxy Buds Pro", kSamsungBudsPro, sizeof(kSamsungBudsPro)},
 };
 
-}  // namespace ble
+}  

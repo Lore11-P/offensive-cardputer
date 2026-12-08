@@ -28,11 +28,11 @@ constexpr uint32_t kHeaderTimeoutMs = 15000;
 constexpr uint32_t kChunkTimeoutMs = 10000;
 constexpr char kMagic[8] = {'O', 'R', 'B', 'I', 'T', 'P', 'U', 'T'};
 
-// Il buffer da 8 KB vive nell'heap solo durante il trasferimento: la RAM
-// statica resta libera per framebuffer/WiFi/Wren.
+
+
 enum class Rx { Ok, Timeout, Cancel };
 
-// Lettura non bloccante con timeout di inattivita' e poll della tastiera.
+
 Rx readBytes(uint8_t* dst, size_t len, uint32_t timeoutMs) {
     size_t got = 0;
     uint32_t last = millis();
@@ -112,7 +112,7 @@ void ensureDirs(const std::string& path) {
     }
 }
 
-}  // namespace
+}  
 
 void runTransfer() {
     if (!storage::hasSD()) {
@@ -203,7 +203,7 @@ void runTransfer() {
             continue;
         }
 
-        // Un trasferimento lungo non deve far scattare lo spegnimento auto.
+        
         powertimer::Hold hold;
         const std::string finalPath = "/" + clean;
         const std::string tempPath = finalPath + ".part";
@@ -250,8 +250,8 @@ void runTransfer() {
             }
             crc = usb::crc32(chunk, want, crc);
             written += want;
-            // Ridisegna prima dell'ACK: il PC non invia il chunk successivo
-            // finche' non lo riceve e il buffer CDC non va in overflow.
+            
+            
             drawProgress(clean, written, size);
             sendLine("ACK\n");
         }
@@ -271,8 +271,8 @@ void runTransfer() {
 
         out.flush();
         out.close();
-        // Il file finale resta intatto fino al rename; in caso di rename
-        // fallito il vecchio file viene ripristinato dal .bak.
+        
+        
         const std::string backupPath = finalPath + ".bak";
         const bool hadFinal = SD.exists(finalPath.c_str());
         if (hadFinal) {
@@ -304,6 +304,6 @@ void runTransfer() {
     navigation::waitRelease();
 }
 
-}  // namespace usb
+}  
 
-#endif  // ENABLE_MODULE_SD
+#endif  

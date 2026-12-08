@@ -15,11 +15,11 @@ namespace scores {
 namespace {
 
 constexpr const char* kPath = "/scores.txt";
-// Stesso limite della versione precedente: un file oltre 4 KB non viene
-// sovrascritto, cosi' nessun record viene troncato o perso.
+
+
 constexpr size_t kMaxBytes = 4096;
 
-// Legge tutto il file; true anche se il file non esiste ancora.
+
 bool readAll(std::string& text) {
     if (!storage::exists(kPath, preferSD())) {
         return true;
@@ -32,8 +32,8 @@ size_t lineEnd(const std::string& text, size_t start) {
     return end == std::string::npos ? text.size() : end;
 }
 
-// Riconosce una riga "chiave=valore" in [start, end), ignorando un eventuale
-// '\r'. Serve sia alle chiavi note sia al merge tra i due backend.
+
+
 bool parseEntry(const std::string& text, size_t start, size_t end, size_t& keyStart,
                 size_t& keyLen, uint32_t& value) {
     if (end > start && text[end - 1] == '\r') {
@@ -55,7 +55,7 @@ bool parseEntry(const std::string& text, size_t start, size_t end, size_t& keySt
     return true;
 }
 
-// Riconosce "game=valore" in [start, end).
+
 bool parseLine(const std::string& text, size_t start, size_t end, const char* game,
                uint32_t& value) {
     size_t keyStart = 0;
@@ -72,7 +72,7 @@ bool parseLine(const std::string& text, size_t start, size_t end, const char* ga
     return true;
 }
 
-// Ultima occorrenza vince, come la vecchia mappa nome->valore.
+
 bool find(const std::string& text, const char* game, uint32_t& out) {
     bool found = false;
     for (size_t start = 0; start < text.size();) {
@@ -87,7 +87,7 @@ bool find(const std::string& text, const char* game, uint32_t& out) {
     return found;
 }
 
-// Sostituisce tutte le righe del gioco, o la aggiunge se manca.
+
 void setEntry(std::string& text, const char* game, uint32_t score) {
     std::string out;
     out.reserve(text.size() + 16);
@@ -116,16 +116,16 @@ void setEntry(std::string& text, const char* game, uint32_t score) {
     text = std::move(out);
 }
 
-}  // namespace
+}  
 
-// I record vanno sulla SD solo se la SD c'e': altrimenti restano su LittleFS,
-// altrimenti su un dispositivo senza card non verrebbe salvato nulla.
+
+
 bool preferSD() {
     return storage::hasSD();
 }
 
-// Al primo mount unisce su SD i record scritti su LittleFS senza card, cosi'
-// non restano invisibili a chi poi legge solo il backend attivo.
+
+
 void mergeBackends() {
     if (!storage::hasSD()) {
         return;
@@ -139,7 +139,7 @@ void mergeBackends() {
     }
     std::string sd;
     if (storage::exists(kPath, true) && !storage::readText(kPath, sd, kMaxBytes, true)) {
-        return;  // SD illeggibile: non sovrascrivere
+        return;  
     }
     bool changed = false;
     for (size_t start = 0; start < lfs.size();) {
@@ -177,20 +177,20 @@ bool submit(const char* game, uint32_t score) {
         return false;
     }
     std::string text;
-    // Se il file esiste ma non e' leggibile per intero non va sovrascritto:
-    // si perderebbero i record che non sono stati letti.
+    
+    
     if (!readAll(text)) {
         return false;
     }
     uint32_t old = 0;
     if (find(text, game, old) && score <= old) {
-        return true;  // record invariato: niente da scrivere
+        return true;  
     }
     setEntry(text, game, score);
     return storage::writeText(kPath, text, preferSD());
 }
 
-}  // namespace scores
-}  // namespace games
+}  
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

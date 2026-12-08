@@ -51,7 +51,7 @@ void drawCalculator(const std::string& expression, bool hasResult, bool resultOk
     display::push();
 }
 
-}  // namespace
+}  
 
 void calculatorScreen() {
     std::string expression;
@@ -110,4 +110,4 @@ void calculatorScreen() {
     navigation::waitRelease();
 }
 
-}  // namespace orbit_tools
+}  

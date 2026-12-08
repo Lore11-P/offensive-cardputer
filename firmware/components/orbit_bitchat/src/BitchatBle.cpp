@@ -1,13 +1,13 @@
-// NimBLE transport for the official BitChat GATT mesh.
-//
-// One GATT service/characteristic (official UUIDs), advertising + scan,
-// peripheral role (we serve) and central role (we connect, subscribe and
-// notify) running together, up to kMaxPeers links. Packet parsing and crypto
-// live in BitchatProtocol; this file only moves raw bytes.
-//
-// Start/stop/send are expected to be called from the UI task only. Peer state
-// is touched by the NimBLE host task, so every access is under g_lock and no
-// NimBLE call is made while holding it.
+
+
+
+
+
+
+
+
+
+
 
 #include "orbit_bitchat/BitchatTransport.h"
 
@@ -38,28 +38,28 @@ constexpr char kServiceUuidStr[] = "F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C";
 constexpr char kCharUuidStr[] = "A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D";
 
 constexpr size_t kMaxPeers = 3;
-constexpr size_t kMaxSend = 512;       // padded BitChat packets are 256 or 512
-constexpr size_t kMaxRx = 2048;        // one ATT PDU is <= MTU-3; headroom
+constexpr size_t kMaxSend = 512;       
+constexpr size_t kMaxRx = 2048;        
 constexpr uint16_t kPreferredMtu = 517;
 constexpr uint32_t kConnectTimeoutMs = 10000;
 constexpr uint32_t kSamePeerRetryMs = 10000;
-constexpr uint16_t kAdvItvlMin = 0x30;  // 30 ms
-constexpr uint16_t kAdvItvlMax = 0x60;  // 60 ms
-constexpr uint16_t kScanItvl = 0x60;    // 60 ms
-constexpr uint16_t kScanWindow = 0x30;  // 30 ms, 50% duty
+constexpr uint16_t kAdvItvlMin = 0x30;  
+constexpr uint16_t kAdvItvlMax = 0x60;  
+constexpr uint16_t kScanItvl = 0x60;    
+constexpr uint16_t kScanWindow = 0x30;  
 constexpr uint32_t kRestartDelayMs = 30;
-// Diagnosi: con scan attivo il central non completa il link (timeout ~500 ms).
-// Il ruolo central è opzionale: il telefono si connette comunque a noi.
+
+
 constexpr bool kEnableCentralRole = false;
 
 struct Peer {
     uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
-    uint16_t chr = 0;       // remote characteristic value handle (central)
-    uint16_t svcStart = 0;  // remote service range, discovery scratch
+    uint16_t chr = 0;       
+    uint16_t svcStart = 0;  
     uint16_t svcEnd = 0;
     uint8_t addr[6] = {};
-    bool central = false;   // true: we connected to the peer as GATT client
-    bool ready = false;     // discovery/CCCD done, usable for TX
+    bool central = false;   
+    bool ready = false;     
     bool subscribed = false;
 };
 
@@ -83,7 +83,7 @@ ble_gatt_chr_def g_chrDefs[2];
 ble_gatt_svc_def g_svcDefs[2];
 uint16_t g_chrValHandle = 0;
 
-// Central connect serialization: NimBLE cannot scan and initiate at once.
+
 volatile bool g_connecting = false;
 uint8_t g_attemptAddr[6] = {};
 bool g_attemptValid = false;
@@ -91,10 +91,10 @@ uint8_t g_lastAttemptAddr[6] = {};
 bool g_lastAttemptValid = false;
 uint32_t g_lastAttemptMs = 0;
 
-// Advertising/scan restart must run outside the host task (NimBLE requires it
-// for advertising). The timer task performs the actual calls. Timer and mutex
-// are created once and kept for the process lifetime: deleting them while a
-// callback is in flight would race with transportStop().
+
+
+
+
 TimerHandle_t g_restartTimer = nullptr;
 SemaphoreHandle_t g_restartLock = nullptr;
 volatile bool g_needAdv = false;
@@ -156,7 +156,7 @@ bool addPeer(uint16_t conn, bool central, const uint8_t addr[6]) {
     clearPeer(slot);
     slot->conn = conn;
     slot->central = central;
-    slot->ready = !central;  // peripheral is immediately writable
+    slot->ready = !central;  
     std::memcpy(slot->addr, addr, sizeof(slot->addr));
     portEXIT_CRITICAL(&g_lock);
     return true;
@@ -229,7 +229,7 @@ void markPeerReady(uint16_t conn) {
     Peer* peer = findPeerLocked(conn);
     if (peer != nullptr) {
         peer->ready = true;
-        peer->subscribed = true;  // we wrote the remote CCCD
+        peer->subscribed = true;  
     }
     portEXIT_CRITICAL(&g_lock);
 }
@@ -252,7 +252,7 @@ void restartTimerCb(TimerHandle_t timer) {
     if (xSemaphoreTake(g_restartLock, portMAX_DELAY) != pdTRUE) {
         return;
     }
-    if (!g_running) {  // transportStop() won the race
+    if (!g_running) {  
         xSemaphoreGive(g_restartLock);
         return;
     }
@@ -285,11 +285,11 @@ bool startAdvertising(void) {
     full = peerCountLocked() >= kMaxPeers;
     portEXIT_CRITICAL(&g_lock);
     if (full) {
-        return false;  // disconnect schedules a new advertising start
+        return false;  
     }
 
-    // Primary AD: flags + complete 128-bit service UUID (21 bytes, legacy max
-    // 31). NimBLE stores 128-bit UUIDs little-endian, as they go on air.
+    
+    
     uint8_t adv[21] = {0x02, 0x01, 0x06, 0x11, 0x07};
     std::memcpy(adv + 5, g_svcUuid.u128.value, 16);
     int rc = ble_gap_adv_set_data(adv, sizeof(adv));
@@ -298,8 +298,8 @@ bool startAdvertising(void) {
         return false;
     }
 
-    // Scan response: service data 0x21 + UUID + 8-byte peer ID, come l'app
-    // Android. Senza peer ID l'app può aprire e chiudere subito la connessione.
+    
+    
     uint8_t rsp[26] = {0x19, 0x21};
     std::memcpy(rsp + 2, g_svcUuid.u128.value, 16);
     size_t rspLen = 18;
@@ -312,7 +312,7 @@ bool startAdvertising(void) {
     rsp[0] = static_cast<uint8_t>(rspLen - 1);
     rc = ble_gap_adv_rsp_set_data(rsp, rspLen);
     if (rc != 0) {
-        ESP_LOGW(kTag, "scan rsp rc=%d", rc);  // primary AD still advertises us
+        ESP_LOGW(kTag, "scan rsp rc=%d", rc);  
     }
 
     struct ble_gap_adv_params params = {};
@@ -344,14 +344,14 @@ void startScan(void) {
     full = peerCountLocked() >= kMaxPeers;
     portEXIT_CRITICAL(&g_lock);
     if (full) {
-        return;  // disconnect schedules a new scan
+        return;  
     }
 
     struct ble_gap_disc_params params = {};
     params.itvl = kScanItvl;
     params.window = kScanWindow;
-    params.passive = 0;           // active: scan response carries service data
-    params.filter_duplicates = 1; // per-MAC dedupe in the controller
+    params.passive = 0;           
+    params.filter_duplicates = 1; 
     const int rc = ble_gap_disc(g_ownAddrType, BLE_HS_FOREVER, &params,
                                 gapEvent, nullptr);
     if (rc != 0 && rc != BLE_HS_EALREADY) {
@@ -374,15 +374,15 @@ int gattAccess(uint16_t conn_handle, uint16_t attr_handle,
     }
     switch (ctxt->op) {
         case BLE_GATT_ACCESS_OP_READ_CHR:
-            return 0;  // write/notify characteristic: empty read
+            return 0;  
         case BLE_GATT_ACCESS_OP_WRITE_CHR: {
             const uint16_t len = static_cast<uint16_t>(OS_MBUF_PKTLEN(ctxt->om));
             if (len == 0 || len > sizeof(g_rxBuf)) {
                 ESP_LOGW(kTag, "write scartata: %u byte", static_cast<unsigned>(len));
                 return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
             }
-            // Logging every 504-byte write on the NimBLE host task costs ~4 ms
-            // per packet and stalls the RX path during image bursts.
+            
+            
             ESP_LOGD(kTag, "write 0x%04x %u byte", conn_handle,
                      static_cast<unsigned>(len));
             if (os_mbuf_copydata(ctxt->om, 0, len, g_rxBuf) != 0) {
@@ -413,7 +413,7 @@ void buildGattDefs(void) {
     g_svcDefs[0].type = BLE_GATT_SVC_TYPE_PRIMARY;
     g_svcDefs[0].uuid = &g_svcUuid.u;
     g_svcDefs[0].characteristics = g_chrDefs;
-    // g_svcDefs[1].type == 0 terminates the array.
+    
 }
 
 int onMtu(uint16_t conn_handle, const struct ble_gatt_error* error,
@@ -427,7 +427,7 @@ int onMtu(uint16_t conn_handle, const struct ble_gatt_error* error,
     return 0;
 }
 
-// Forward declarations for the discovery chain.
+
 int onService(uint16_t conn_handle, const struct ble_gatt_error* error,
               const struct ble_gatt_svc* service, void* arg);
 int onChr(uint16_t conn_handle, const struct ble_gatt_error* error,
@@ -469,8 +469,8 @@ int onChr(uint16_t conn_handle, const struct ble_gatt_error* error,
             failPeer(conn_handle, "characteristic assente");
             return 0;
         }
-        // Official service has exactly one descriptor: the CCCD, immediately
-        // after the value handle (same assumption as the Zephyr port).
+        
+        
         const uint8_t enable[2] = {0x01, 0x00};
         const int rc = ble_gattc_write_flat(conn_handle, chrHandle + 1, enable,
                                             sizeof(enable), onCccd, nullptr);
@@ -516,7 +516,7 @@ void handleDisc(const struct ble_gap_disc_desc* disc) {
         return;
     }
     if (std::memcmp(disc->addr.val, g_selfAddr, sizeof(g_selfAddr)) == 0) {
-        return;  // our own advertisement
+        return;  
     }
 
     struct ble_hs_adv_fields fields = {};
@@ -534,9 +534,9 @@ void handleDisc(const struct ble_gap_disc_desc* disc) {
         return;
     }
 
-    // Both sides advertise and scan. Only the device with the lower advertised
-    // address initiates, otherwise both would create a link at the same time.
-    // The peer applies the mirrored rule, so exactly one connects.
+    
+    
+    
     if (g_selfAddrValid &&
         std::memcmp(disc->addr.val, g_selfAddr, sizeof(g_selfAddr)) > 0) {
         return;
@@ -553,7 +553,7 @@ void handleDisc(const struct ble_gap_disc_desc* disc) {
     }
     if (g_lastAttemptValid && now - g_lastAttemptMs < kSamePeerRetryMs &&
         std::memcmp(g_lastAttemptAddr, disc->addr.val, 6) == 0) {
-        return;  // recent failed attempt, do not hammer the peer
+        return;  
     }
 
     std::memcpy(g_lastAttemptAddr, disc->addr.val, sizeof(g_lastAttemptAddr));
@@ -563,9 +563,9 @@ void handleDisc(const struct ble_gap_disc_desc* disc) {
     g_attemptValid = true;
     g_connecting = true;
 
-    // NimBLE cannot initiate a connection while scanning (unless the host is
-    // built with BLE_HOST_ALLOW_CONNECT_WITH_SCAN). Scan resumes on connect
-    // completion; ble_gap_disc_cancel() is async, as in the IDF blecent demo.
+    
+    
+    
     ble_gap_disc_cancel();
     const int rc = ble_gap_connect(g_ownAddrType, &disc->addr, kConnectTimeoutMs,
                                    nullptr, gapEvent, nullptr);
@@ -584,7 +584,7 @@ void handleDisc(const struct ble_gap_disc_desc* disc) {
 void handleConnect(const struct ble_gap_event* event) {
     const uint16_t connHandle = event->connect.conn_handle;
     if (event->connect.status != 0) {
-        // Only our own connect attempts report a failure here.
+        
         g_connecting = false;
         g_attemptValid = false;
         ESP_LOGW(kTag, "connect fallita: %d", event->connect.status);
@@ -604,7 +604,7 @@ void handleConnect(const struct ble_gap_event* event) {
     const bool central = desc.role == BLE_GAP_ROLE_MASTER;
     uint8_t addr[6] = {};
     if (central) {
-        // Our connect procedure finished; scan can resume.
+        
         g_connecting = false;
         if (g_attemptValid) {
             std::memcpy(addr, g_attemptAddr, sizeof(addr));
@@ -613,8 +613,8 @@ void handleConnect(const struct ble_gap_event* event) {
         }
         g_attemptValid = false;
     } else {
-        // Incoming link: a central connect attempt may still be in flight, so
-        // leave g_connecting/g_attemptValid alone.
+        
+        
         std::memcpy(addr, desc.peer_id_addr.val, sizeof(addr));
     }
 
@@ -635,8 +635,8 @@ void handleConnect(const struct ble_gap_event* event) {
              static_cast<unsigned>(desc.conn_latency),
              static_cast<unsigned>(desc.supervision_timeout));
     if (!central) {
-        // A 7.5 ms central (Windows) delivers image fragments in bursts that
-        // overflow the RX ring; ask for 30 ms like iOS.
+        
+        
         struct ble_gap_upd_params params = {};
         params.itvl_min = 24;
         params.itvl_max = 24;
@@ -651,11 +651,11 @@ void handleConnect(const struct ble_gap_event* event) {
             ESP_LOGW(kTag, "mtu exchange rc=%d", rc);
             startDiscovery(connHandle);
         }
-        // Scan was cancelled before the outgoing connect: resume it.
+        
         requestRestart(false, true);
     } else {
-        // Serving a peer keeps the GATT database busy; advertising stays active
-        // for the remaining slots (no restart needed).
+        
+        
         requestRestart(true, false);
     }
 }
@@ -679,14 +679,14 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             handleDisc(&event->disc);
             return 0;
         case BLE_GAP_EVENT_DISC_COMPLETE:
-            // Duration is FOREVER; if the controller stopped the scan, rearm.
+            
             if (!g_connecting) {
                 requestRestart(false, true);
             }
             return 0;
         case BLE_GAP_EVENT_ADV_COMPLETE:
-            // Restart in the timer task: NimBLE forbids stop/start from the
-            // host task context.
+            
+            
             if (g_running) {
                 requestRestart(true, false);
             }
@@ -757,11 +757,11 @@ void hostSync(void) {
         ESP_LOGE(kTag, "addr type rc=%d", rc);
         return;
     }
-    // Address cache-buster: iOS caches the GATT DB per peripheral address. With
-    // the public MAC, a phone that saw an older/empty DB keeps using the cache
-    // (connect -> discover from cache -> no BitChat service -> disconnect 0x13).
-    // A stable random-static address derived from the peer ID forces a fresh
-    // discovery while keeping the identity consistent across reboots.
+    
+    
+    
+    
+    
     if (g_scanPeerIdValid) {
         ble_addr_t rnd = {};
         std::memcpy(rnd.val, g_scanPeerId, sizeof(rnd.val));
@@ -824,7 +824,7 @@ void clearPeers(void) {
     portEXIT_CRITICAL(&g_lock);
 }
 
-}  // namespace
+}  
 
 void transportSetPeerId(const uint8_t peerId[8]) {
     if (peerId == nullptr) {
@@ -872,7 +872,7 @@ bool transportStart(PacketCallback callback) {
     if (rc != 0) {
         ESP_LOGW(kTag, "device name rc=%d", rc);
     }
-    // sdkconfig default is 256; BitChat padded packets need 517.
+    
     rc = ble_att_set_preferred_mtu(kPreferredMtu);
     if (rc != 0) {
         ESP_LOGW(kTag, "preferred mtu rc=%d", rc);
@@ -934,8 +934,8 @@ void transportStop(void) {
     g_callback = nullptr;
     portEXIT_CRITICAL(&g_lock);
 
-    // Serialize with a timer callback that may already be running, then stop
-    // future expirations. The timer itself is kept for the next session.
+    
+    
     if (g_restartLock != nullptr) {
         xSemaphoreTake(g_restartLock, portMAX_DELAY);
     }
@@ -1069,4 +1069,4 @@ bool transportHasSubscriber(void) {
     return found;
 }
 
-}  // namespace orbit_bitchat
+}  

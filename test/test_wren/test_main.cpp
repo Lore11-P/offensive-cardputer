@@ -5,7 +5,7 @@
 void setUp() {}
 void tearDown() {}
 
-// Prova che il Wren vendorizzato compili e linki anche su host.
+
 void test_wren_print() {
     WrenVM* vm = wrenNewVM(nullptr);
     TEST_ASSERT_NOT_NULL(vm);

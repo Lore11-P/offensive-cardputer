@@ -175,10 +175,10 @@ void sdBrowserAt(const std::string& path, int depth) {
     menu.run(true);
 }
 
-}  // namespace
+}  
 
 void sdBrowser(const std::string& path) {
     sdBrowserAt(path, 0);
 }
 
-}  // namespace orbit_tools
+}  

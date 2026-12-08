@@ -139,7 +139,7 @@ void info() {
                 "Impostazioni");
 }
 
-}  // namespace
+}  
 
 void runSettings() {
     MenuManager menu("Impostazioni", "Home");
@@ -159,4 +159,4 @@ void runSettings() {
     menu.run(true);
 }
 
-}  // namespace orbit_app
+}  

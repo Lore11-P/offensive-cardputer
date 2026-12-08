@@ -21,7 +21,7 @@
 namespace wifisetup {
 namespace {
 
-// Numero massimo di reti mostrate nell'elenco (le piu' forti per RSSI).
+
 constexpr size_t kMaxNetworks = 24;
 constexpr uint32_t kConnectTimeoutMs = 15000;
 constexpr const char* kNetNamespace = "cpfw-net";
@@ -60,8 +60,8 @@ uint16_t stateColor(bool connected) {
     return connected ? display::kAccent : display::kTextDim;
 }
 
-// --- Credenziali -----------------------------------------------------------
-}  // namespace
+
+}  
 
 const char* securityName(int auth) {
     switch (auth) {
@@ -107,8 +107,8 @@ bool saveCredentials(const std::string& ssid, const std::string& password) {
     }
     const size_t ssidWrote = prefs.putString("ssid", ssid.c_str());
     const size_t passWrote = prefs.putString("pass", password.c_str());
-    // putString() ritorna la lunghezza scritta, 0 anche per una password
-    // vuota: il valore effettivo si verifica rileggendo le due chiavi.
+    
+    
     const bool ok = ssidWrote == ssid.size() && passWrote == password.size() &&
                     prefs.getString("ssid", "") == ssid.c_str() &&
                     prefs.getString("pass", "") == password.c_str();
@@ -140,9 +140,9 @@ bool hasCredentials() {
 
 namespace {
 
-// --- Schermate di attesa ---------------------------------------------------
-// Anello di progresso con icona al centro e telemetria a destra: la stessa
-// strumentazione del resto dell'interfaccia Orbit.
+
+
+
 void drawWaitScreen(const char* title, const char* parent, const char* heading,
                     const std::string& subject, float fraction, uint32_t elapsedMs,
                     const char* note, const char* icon) {
@@ -153,7 +153,7 @@ void drawWaitScreen(const char* title, const char* parent, const char* heading,
     const int cx = 62;
     const int cy = 76;
     display::progressRing(cx, cy, 29, fraction, display::C(display::T_sec));
-    // Satellite che percorre l'anello: da' il senso di ricerca in corso.
+    
     const float a = static_cast<float>(elapsedMs) / 900.0f;
     orbit::satellite(cx + static_cast<int>(cosf(a) * 39.0f) - 4,
                      cy + static_cast<int>(sinf(a) * 39.0f) - 4, 8,
@@ -186,7 +186,7 @@ void drawScanProgress(uint32_t elapsedMs, const std::string& parent) {
                    elapsedMs, "scansione in corso", "wifi");
 }
 
-}  // namespace
+}  
 
 bool scanNetworks(std::vector<Network>& networks, const std::string& parent) {
     networks.clear();
@@ -196,7 +196,7 @@ bool scanNetworks(std::vector<Network>& networks, const std::string& parent) {
     delay(120);
 
     if (WiFi.scanNetworks(true, true) == WIFI_SCAN_FAILED) {
-        // Errore all'avvio (driver non pronto): la radio resterebbe accesa.
+        
         WiFi.mode(WIFI_OFF);
         ui::message("Reti WiFi", {"!Avvio scansione non riuscito.", "Riprova tra qualche secondo."},
                     parent);
@@ -213,7 +213,7 @@ bool scanNetworks(std::vector<Network>& networks, const std::string& parent) {
             WiFi.mode(WIFI_OFF);
             return false;
         }
-        // Se il driver non esce mai da RUNNING la UI resterebbe appesa.
+        
         if (millis() - started > 20000) {
             WiFi.scanDelete();
             WiFi.mode(WIFI_OFF);
@@ -252,8 +252,8 @@ bool scanNetworks(std::vector<Network>& networks, const std::string& parent) {
     }
     WiFi.scanDelete();
 
-    // Le reti con lo stesso SSID (mesh, repeater) vengono accorpate: per
-    // connettersi conta solo il nome, si tiene il segnale piu' forte.
+    
+    
     for (const auto& network : found) {
         auto it = std::find_if(networks.begin(), networks.end(),
                                [&network](const Network& n) { return n.ssid == network.ssid; });
@@ -364,7 +364,7 @@ void drawConnectProgress(const std::string& ssid, uint32_t elapsedMs, const std:
                    elapsedMs, "controlla la password", "key");
 }
 
-}  // namespace
+}  
 
 bool connect(const std::string& ssid, const std::string& password,
              const std::string& parent) {
@@ -429,9 +429,9 @@ bool scanAndConnect(const std::string& parent) {
     }
 
     if (connect(network.ssid, password, parent)) {
-        // Salva solo a connessione riuscita: una password sbagliata non deve
-        // sovrascrivere credenziali che funzionavano. Se NVS fallisce la
-        // connessione resta valida ma non va dichiarata salvata.
+        
+        
+        
         const bool saved = saveCredentials(network.ssid, password);
         std::string ip = WiFi.localIP().toString().c_str();
         std::vector<std::string> lines = {
@@ -486,7 +486,7 @@ void disconnect() {
     WiFi.mode(WIFI_OFF);
 }
 
-// --- Schermata di impostazione ---------------------------------------------
+
 namespace {
 
 void drawSettingsScreen(const std::string& parent, const std::vector<std::string>& actions,
@@ -575,7 +575,7 @@ void confirmForget(const std::string& parent) {
     ui::message("WiFi", {">Credenziali cancellate."}, parent);
 }
 
-}  // namespace
+}  
 
 void runSettings(const std::string& parent) {
     const std::vector<std::string> actions = {
@@ -587,8 +587,8 @@ void runSettings(const std::string& parent) {
     const int actionCount = static_cast<int>(actions.size());
     int selected = 0;
     bool connectedHere = false;
-    // Le credenziali cambiano solo dopo un'azione dell'utente: leggerle a ogni
-    // giro (20 ms) apriva NVS e allocava due String per frame.
+    
+    
     std::string storedSsid;
     std::string storedPassword;
     bool stored = loadCredentials(storedSsid, storedPassword);
@@ -625,8 +625,8 @@ void runSettings(const std::string& parent) {
                     break;
             }
             stored = loadCredentials(storedSsid, storedPassword);
-            // Se l'azione ha lasciato la radio connessa, la connessione e'
-            // stata appena impostata dall'utente: non va buttata giu' all'uscita.
+            
+            
             if (WiFi.status() == WL_CONNECTED) {
                 connectedHere = true;
             }
@@ -636,9 +636,9 @@ void runSettings(const std::string& parent) {
     }
     navigation::waitRelease();
 
-    // All'uscita la radio si spegne, tranne quando l'utente ha appena
-    // configurato una connessione: i moduli riconnettono da soli con le
-    // credenziali salvate, ma buttar giu' un link appena creato e' inutile.
+    
+    
+    
     if (connectedHere) {
         logger::info("WiFi: impostazioni chiuse, connessione mantenuta");
         return;
@@ -647,4 +647,4 @@ void runSettings(const std::string& parent) {
     disconnect();
 }
 
-}  // namespace wifisetup
+}  

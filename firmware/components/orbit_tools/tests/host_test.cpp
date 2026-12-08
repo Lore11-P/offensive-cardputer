@@ -1,5 +1,5 @@
-// Test host dei pezzi portabili del componente:
-//   g++ -std=c++17 -I src tests/host_test.cpp -o host_test
+
+
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -41,7 +41,7 @@ void expectInvalid(const char* expression) {
     }
 }
 
-}  // namespace
+}  
 
 int main() {
     expectCalc("(1+2)*3", 9);

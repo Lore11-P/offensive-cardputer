@@ -33,7 +33,7 @@ size_t ssidLength(const uint8_t ssid[33]) {
     return len;
 }
 
-// I nomi rete arrivano dall'aria: niente byte di controllo sul display.
+
 std::string printableSsid(const uint8_t* data, size_t len) {
     std::string out;
     out.reserve(len);
@@ -102,8 +102,8 @@ const char* authLong(wifi_auth_mode_t auth) {
     }
 }
 
-// Il driver WiFi del firmware 2.x usava un country IT su 13 canali. Lo
-// imposto una volta per sessione: i canali 12/13 dipendono dal dominio radio.
+
+
 void applyCountry() {
     wifi_country_t current = {};
     if (esp_wifi_get_country(&current) == ESP_OK && current.nchan >= kChannelCount &&
@@ -116,7 +116,7 @@ void applyCountry() {
     country.cc[2] = '\0';
     country.schan = 1;
     country.nchan = kChannelCount;
-    country.max_tx_power = 80;  // 20 dBm
+    country.max_tx_power = 80;  
     country.policy = WIFI_COUNTRY_POLICY_MANUAL;
     esp_wifi_set_country(&country);
 }
@@ -300,8 +300,8 @@ void runChannelAnalyzer() {
 }
 
 void runAttacksMenu() {
-    // MenuManager non espone un colore di accento: per il sottomenu offensivo
-    // cambio solo i token d'accento e li ripristino all'uscita.
+    
+    
     const uint16_t accent = display::pal[display::T_acc];
     const uint16_t accentDark = display::pal[display::T_accD];
     const uint16_t accentLight = display::pal[display::T_accL];
@@ -323,7 +323,7 @@ void runAttacksMenu() {
     display::pal[display::T_accL] = accentLight;
 }
 
-}  // namespace
+}  
 
 void configureCountry() {
     applyCountry();
@@ -333,8 +333,8 @@ bool radioBeginSta() {
     if (!orbit_store::wifiEnsureDriver()) {
         return false;
     }
-    // La config STA resta in RAM: la copia su NVS dello Store non viene
-    // toccata e il driver non si riconnette durante scan o TX.
+    
+    
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
     esp_wifi_stop();
     if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) {
@@ -353,8 +353,8 @@ bool radioBeginSta() {
         return false;
     }
     esp_wifi_set_ps(WIFI_PS_NONE);
-    // L'handler dello Store reagisce a STA_START con esp_wifi_connect(): la
-    // config vuota lo fa fallire subito, prima della prima scansione.
+    
+    
     delay(120);
     return true;
 }
@@ -465,7 +465,7 @@ void runMenu() {
     menu.setHint("ENTER=apri  `=indietro");
     menu.run(true);
 
-    // Uscita dal modulo: ferma la radio e lascia il driver pulito allo Store.
+    
     esp_wifi_stop();
     esp_wifi_set_storage(WIFI_STORAGE_FLASH);
     esp_wifi_set_mode(WIFI_MODE_NULL);
@@ -497,7 +497,7 @@ bool selfTest() {
                  esp_err_to_name(err));
         rawOk = err == ESP_OK;
 
-        // Controllo di confronto: un beacon deve passare il filtro IDF.
+        
         uint8_t beacon[38] = {0x80, 0x00, 0x00, 0x00,
                               0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
                               0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -510,7 +510,7 @@ bool selfTest() {
         ESP_LOGI("wifi-selftest", "beacon-tx=%s (%s)",
                  beaconErr == ESP_OK ? "OK" : "BLOCCATO", esp_err_to_name(beaconErr));
 
-        // Prova in modalita' AP: alcuni driver applicano il filtro solo a STA.
+        
         esp_wifi_stop();
         wifi_config_t apConfig = {};
         std::memcpy(apConfig.ap.ssid, "ORBIT-TEST", 10);
@@ -532,4 +532,4 @@ bool selfTest() {
     return scanOk && rawOk;
 }
 
-}  // namespace orbit_wifi
+}  

@@ -30,16 +30,16 @@ constexpr uint32_t kWorkerStack = 8192;
 
 struct GattLine {
   char text[48] = {0};
-  uint8_t kind = 0;  // 0 = servizio, 1 = caratteristica
+  uint8_t kind = 0;  
 };
 
 GattLine g_lines[kMaxGattLines];
 int g_lineCount = 0;
-// Il worker di enumerazione puo' restare vivo dopo un timeout della UI: le
-// voci condivise vanno sempre lette e scritte sotto lo stesso lock, altrimenti
-// un worker orfano puo' sforare il limite o far leggere una riga a meta'.
+
+
+
 SemaphoreHandle_t g_linesMtx = nullptr;
-// true finche' il worker precedente non ha davvero chiuso il client.
+
 volatile bool g_jobActive = false;
 
 void linesLock() {
@@ -65,7 +65,7 @@ struct GattJob {
   volatile bool servicesOk = false;
   volatile bool aborted = false;
   volatile bool truncated = false;
-  volatile int phase = 0;  // 0 connessione, 1 enumerazione, 2 chiusura
+  volatile int phase = 0;  
   volatile int serviceCount = 0;
   volatile int charCount = 0;
   volatile int lineCount = 0;
@@ -122,8 +122,8 @@ bool releaseClient(NimBLEClient* client) {
   if (client == nullptr) {
     return true;
   }
-  // deleteClient disconnette e libera servizi/client. Se il controller non
-  // completa la disconnessione si ritenta: non deve restare un client appeso.
+  
+  
   for (int attempt = 0; attempt < 3; ++attempt) {
     if (NimBLEDevice::deleteClient(client)) {
       return true;
@@ -134,8 +134,8 @@ bool releaseClient(NimBLEClient* client) {
   return false;
 }
 
-// Tutta la sessione client (connessione, scoperta, disconnessione) gira in
-// questo task: NimBLEClient 1.4.3 e' sincrono e bloccherebbe la UI.
+
+
 void gattWorker(void*) {
   NimBLEClient* client = NimBLEDevice::createClient();
   if (client == nullptr) {
@@ -304,7 +304,7 @@ void showGattResults(const DeviceSummary& target, bool truncated,
     if (ev.type == navigation::Event::Back) {
       break;
     }
-    // Il worker orfano puo' ancora accodare voci: la lettura va sotto lock.
+    
     linesLock();
     GattLine visible[kVisible];
     const int lineCount = g_lineCount;
@@ -349,7 +349,7 @@ void showGattResults(const DeviceSummary& target, bool truncated,
   navigation::waitRelease();
 }
 
-}  // namespace
+}  
 
 void runGattEnum() {
   powertimer::Hold hold;
@@ -415,8 +415,8 @@ void runGattEnum() {
                 "BLE+");
     return;
   }
-  // g_job e' unico: se il worker di un giro precedente e' ancora vivo (timeout
-  // della UI) non si puo' sovrascrivere il target sotto i suoi piedi.
+  
+  
   if (g_jobActive) {
     ui::message("Servizi GATT",
                 {"!Enumerazione precedente ancora attiva.",
@@ -466,11 +466,11 @@ void runGattEnum() {
       cancelRequested = true;
       g_job.abortRequested = true;
       if (g_job.phase == 0) {
-        ble_gap_conn_cancel();  // sblocca subito il connect in corso
+        ble_gap_conn_cancel();  
       }
     }
-    // Il worker puo' restare bloccato dentro NimBLE: limite massimo di attesa
-    // per non lasciare la UI appesa e permettere comunque l'uscita.
+    
+    
     if (millis() - waitStart > 25000) {
       g_job.abortRequested = true;
       waitTimedOut = true;
@@ -485,12 +485,12 @@ void runGattEnum() {
   }
 
   if (waitTimedOut) {
-    // g_job potrebbe essere in scrittura: non leggere i campi parziali.
+    
     ui::message("Servizi GATT", {"!Dispositivo non risponde."}, "BLE+");
     return;
   }
 
-  vTaskDelay(pdMS_TO_TICKS(30));  // il worker termina dopo aver segnato done
+  vTaskDelay(pdMS_TO_TICKS(30));  
 
   const uint32_t heapAfter = g_job.heapAfter;
   const bool truncated = g_job.truncated;
@@ -533,6 +533,6 @@ void runGattEnum() {
   showGattResults(target, truncated, heapAfter);
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

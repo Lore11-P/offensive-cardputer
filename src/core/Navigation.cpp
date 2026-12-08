@@ -9,12 +9,12 @@
 namespace navigation {
 namespace {
 
-// Stato della tastiera senza allocazioni: un poll gira ogni ~2 ms nei menu,
-// quindi i vector dinamici di prima creavano churn di heap continuo.
+
+
 KeyState s_last;
-// Eventi non ancora consegnati: un poll restituisce un solo evento.
+
 PendingKeys s_pending;
-// Ultimo istante in cui un tasto tenuto premuto ha contato come attivita'.
+
 uint32_t s_heldAt = 0;
 bool s_heldActive = false;
 constexpr uint32_t kHeldActivityMs = 10000;
@@ -38,7 +38,7 @@ KeyState sampleKeyboard() {
     return sample;
 }
 
-}  // namespace
+}  
 
 void begin() {
     M5Cardputer.update();
@@ -54,9 +54,9 @@ void update() {
 EventData poll() {
     M5Cardputer.update();
 
-    // Un tasto tenuto premuto e' attivita' continua (scorrimento, giochi).
-    // Isteresi: si segnala al massimo ogni 10 s per non azzerare il timer
-    // a ogni poll.
+    
+    
+    
     if (M5Cardputer.Keyboard.isPressed() != 0) {
         const uint32_t now = millis();
         if (!s_heldActive || now - s_heldAt >= kHeldActivityMs) {
@@ -68,14 +68,14 @@ EventData poll() {
         s_heldActive = false;
     }
 
-    // Spegnimento automatico. Il controllo gira qui perche' ogni loop della UI
-    // passa da poll() per leggere la tastiera: un solo punto di aggancio.
+    
+    
     powertimer::tick();
 
     const KeyState cur = sampleKeyboard();
     const EventData ev = stepKeys(s_last, cur, s_pending);
 
-    // Qualsiasi variazione reale della tastiera conta come attivita' utente.
+    
     if (ev.type != Event::None) {
         powertimer::activity();
     }
@@ -104,13 +104,13 @@ void waitRelease() {
             break;
         }
         if (millis() - start > 3000) {
-            break;  // sicurezza: non bloccare il firmware per un tasto guasto
+            break;  
         }
         delay(10);
     }
-    // Riallinea lo stato interno all'ultimo campionamento.
+    
     s_last = sampleKeyboard();
     s_pending = PendingKeys{};
 }
 
-}  // namespace navigation
+}  

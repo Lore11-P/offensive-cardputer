@@ -3,8 +3,8 @@
 #include <functional>
 #include <string>
 
-// Voce di menu: testo, icona (id logico), callbacks e stato.
-// L'icona viene cercata in /icons/<id>.bmp; se manca, viene disegnata a runtime.
+
+
 struct MenuItem {
     std::string label;
     std::string icon;

@@ -36,9 +36,9 @@
 namespace wpasec {
 namespace {
 
-// ---------------------------------------------------------------------------
-//  Costanti
-// ---------------------------------------------------------------------------
+
+
+
 
 constexpr const char* kHost = "wpa-sec.stanev.org";
 constexpr uint16_t kPort = 443;
@@ -49,7 +49,7 @@ constexpr const char* kUploadedPath = "/wpasec/uploaded.txt";
 constexpr const char* kPotfilePath = "/wpasec/potfile.txt";
 constexpr const char* kPotfileNewPath = "/wpasec/potfile.new";
 
-// Gate TLS: mbedTLS usa ~20 KB di buffer interni piu' lo handshake.
+
 constexpr uint32_t kMinFreeHeap = 40 * 1024;
 constexpr uint32_t kMinMaxBlock = 32 * 1024;
 
@@ -64,8 +64,8 @@ constexpr size_t kMaxCaptureHashLines = 128;
 constexpr size_t kCrackSlots = 2048;
 constexpr size_t kMaxUploadedEntries = 200;
 
-// CA pinnata: GTS Root R4 (Google Trust Services), valida fino al 2036.
-// Il certificato del servizio e' firmato da WE1 -> GTS Root R4.
+
+
 const char kRootCa[] = R"(-----BEGIN CERTIFICATE-----
 MIICCTCCAY6gAwIBAgINAgPlwGjvYxqccpBQUjAKBggqhkjOPQQDAzBHMQswCQYD
 VQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExMQzEUMBIG
@@ -81,15 +81,15 @@ p/SgguMh1YQdc4acLa/KNJvxn7kjNuK8YAOdgLOaVsjh4rsUecrNIdSUtUlD
 -----END CERTIFICATE-----
 )";
 
-bool g_caFailed = false;     // ultima verifica CA fallita (solo per la UI)
-bool g_clockFailed = false;  // NTP non disponibile: certificato non verificabile
-bool g_clockAttempted = false;  // NTP gia' tentato in questa sessione
-bool g_insecureAck = false;  // l'utente ha accettato TLS senza verifica
-bool g_networkUsed = false;  // il modulo ha aperto/avviato la radio
+bool g_caFailed = false;     
+bool g_clockFailed = false;  
+bool g_clockAttempted = false;  
+bool g_insecureAck = false;  
+bool g_networkUsed = false;  
 
-// ---------------------------------------------------------------------------
-//  Utility stringhe
-// ---------------------------------------------------------------------------
+
+
+
 
 bool isSpaceChar(char c) {
     const unsigned char u = static_cast<unsigned char>(c);
@@ -194,7 +194,7 @@ std::string formatHeap(uint32_t bytes) {
     return std::to_string(static_cast<unsigned>(bytes / 1024)) + "K";
 }
 
-// Converte testo libero in righe <= width caratteri per ui::message.
+
 std::vector<std::string> wrapForUi(const std::string& text, size_t width, size_t maxLines) {
     std::vector<std::string> lines;
     if (width == 0 || maxLines == 0) {
@@ -227,7 +227,7 @@ std::vector<std::string> wrapForUi(const std::string& text, size_t width, size_t
     return lines;
 }
 
-// Rimuove l'eventuale chiave da una risposta prima di mostrarla o loggarla.
+
 std::string redactKey(const std::string& text, const std::string& key) {
     if (key.empty()) {
         return text;
@@ -284,9 +284,9 @@ std::string cleanResponse(const std::string& raw, const std::string& key) {
     return collapsed;
 }
 
-// ---------------------------------------------------------------------------
-//  Percorsi e chiave
-// ---------------------------------------------------------------------------
+
+
+
 
 bool useSD() {
     return storage::hasSD();
@@ -311,7 +311,7 @@ bool normalizeKey(std::string& key) {
     return true;
 }
 
-// Rimuove key.txt, key.txt.tmp e key.txt.bak da un backend.
+
 void removeKeyCopies(bool onSd) {
     for (const char* suffix : {"", ".tmp", ".bak"}) {
         const std::string path = std::string(kKeyPath) + suffix;
@@ -330,8 +330,8 @@ bool keyExistsOn(bool onSd) {
     return false;
 }
 
-// Un solo backend per la chiave: la microSD. LittleFS non viene piu' usato
-// per load/save, cosi' inserire o togliere la card non cambia la chiave vista.
+
+
 bool loadKey(std::string& key) {
     if (!storage::readText(kKeyPath, key, 128, true)) {
         return false;
@@ -344,15 +344,15 @@ bool saveKey(const std::string& key) {
     if (!storage::writeText(kKeyPath, key + "\n", true)) {
         return false;
     }
-    // Migrazione esplicita: la vecchia copia su LittleFS non deve
-    // ricomparire quando la SD viene rimossa.
+    
+    
     removeKeyCopies(false);
     return true;
 }
 
-// ---------------------------------------------------------------------------
-//  Lettura righe da file (senza String, un buffer riusato)
-// ---------------------------------------------------------------------------
+
+
+
 
 class LineReader {
 public:
@@ -394,11 +394,11 @@ private:
     size_t len_ = 0;
 };
 
-// ---------------------------------------------------------------------------
-//  Potfile: indice leggero delle password trovate
-// ---------------------------------------------------------------------------
 
-// Estrae un MAC da 12 cifre hex, con o senza ':' / '-'.
+
+
+
+
 bool parseMacToken(const std::string& token, uint64_t& mac) {
     std::string hex;
     hex.reserve(12);
@@ -418,8 +418,8 @@ bool parseMacToken(const std::string& token, uint64_t& mac) {
     return true;
 }
 
-// MAC all'inizio della riga: accetta 12 hex, aa:bb:cc:dd:ee:ff o
-// aabb.ccdd.eeff e restituisce quanti caratteri ha consumato.
+
+
 bool macAtStart(const std::string& text, uint64_t& mac, size_t& consumed) {
     if (text.size() >= 17 &&
         (text[2] == ':' || text[2] == '-') &&
@@ -443,8 +443,8 @@ bool macAtStart(const std::string& text, uint64_t& mac, size_t& consumed) {
     return false;
 }
 
-// BSSID del record: primo campo nel formato reale
-// "bssid:station:ssid:password", campo 3 nelle righe WPA*.
+
+
 bool bssidFromPotLine(const std::string& line, uint64_t& bssid) {
     const std::string text = trim(line);
     if (text.empty() || text[0] == '#') {
@@ -475,8 +475,8 @@ bool bssidFromPotLine(const std::string& line, uint64_t& bssid) {
     return true;
 }
 
-// Password: ultimo campo del formato bssid:station:ssid:password, oppure
-// tutto dopo il primo ':' nelle righe WPA* (l'hash non contiene ':').
+
+
 bool potfileLinePassword(const std::string& line, std::string& out) {
     const std::string text = trim(line);
     if (text.rfind("WPA*", 0) == 0) {
@@ -487,8 +487,8 @@ bool potfileLinePassword(const std::string& line, std::string& out) {
         out = text.substr(colon + 1);
         return true;
     }
-    // Formato reale: BSSID (12 hex) ':' station (12 hex) ':' ssid ':' password.
-    // L'SSID puo' contenere ':', quindi la password e' l'ultimo campo.
+    
+    
     uint64_t bssid = 0;
     uint64_t station = 0;
     if (text.size() > 26 && text[12] == ':' && text[25] == ':' &&
@@ -501,7 +501,7 @@ bool potfileLinePassword(const std::string& line, std::string& out) {
         }
     }
 
-    // Variante con BSSID/station in notazione MAC (aa:bb:cc:dd:ee:ff).
+    
     if (text.size() > 36 && text[17] == ':' && text[35] == ':' &&
         parseMacToken(text.substr(0, 17), bssid) &&
         parseMacToken(text.substr(18, 17), station)) {
@@ -625,7 +625,7 @@ struct CrackIndex {
     }
 };
 
-// Cerca la password associata al BSSID di una riga hash nel potfile.
+
 bool potfilePassword(const std::string& hashLine, std::string& out) {
     uint64_t wanted = 0;
     if (!bssidFromPotLine(hashLine, wanted)) {
@@ -691,13 +691,13 @@ bool potfileLooksValid(const std::string& sample) {
         }
         pos = end + 1;
     }
-    // Solo righe vuote/commenti: potfile valido senza risultati.
+    
     return !sawData;
 }
 
-// ---------------------------------------------------------------------------
-//  Registro upload
-// ---------------------------------------------------------------------------
+
+
+
 
 bool parseUploadedLine(const std::string& line, std::string& name, size_t& size) {
     const size_t bar = line.find('|');
@@ -734,7 +734,7 @@ bool markUploaded(const std::string& name, size_t size) {
     std::string registry;
     if (storage::exists(kUploadedPath, sd) &&
         !storage::readText(kUploadedPath, registry, kMaxUploadedBytes, sd)) {
-        return false;  // registro illeggibile: non lo si sovrascrive
+        return false;  
     }
 
     std::vector<std::string> kept;
@@ -769,9 +769,9 @@ bool markUploaded(const std::string& name, size_t size) {
     return storage::writeText(kUploadedPath, out, sd);
 }
 
-// ---------------------------------------------------------------------------
-//  Catture
-// ---------------------------------------------------------------------------
+
+
+
 
 struct Capture {
     std::string name;
@@ -830,7 +830,7 @@ bool loadCaptures(std::vector<Capture>& items, bool scanPasswords,
     }
     const bool sd = useSD();
     bool listTruncated = false;
-    // Tetto al vettore: /captures puo' contenere migliaia di file.
+    
     const std::vector<storage::Entry> entries =
         storage::listEntries(pcaptools::kCaptureDir, sd, storage::kListMax,
                              &listTruncated);
@@ -888,9 +888,9 @@ uint32_t countHashLines(const std::string& path) {
     return lines;
 }
 
-// ---------------------------------------------------------------------------
-//  Rete: TLS, HTTP/1.1 manuale in streaming
-// ---------------------------------------------------------------------------
+
+
+
 
 class NetReader {
 public:
@@ -1168,8 +1168,8 @@ bool sendString(WiFiClient& client, const std::string& text) {
 
 enum class OpenStatus { Ok, Cancelled, Error };
 
-// Solo errori X.509 / data: DNS, TCP, timeout e OOM non devono mai portare a
-// setInsecure(). L'allocazione X.509 e gli errori SSL di memoria sono esclusi.
+
+
 bool isCertificateError(int code) {
     if (code == 0) {
         return false;
@@ -1184,8 +1184,8 @@ bool isCertificateError(int code) {
     return code <= -0x2700 && code > -0x4000;
 }
 
-// Apre il TLS. La CA viene ritentata a ogni operazione; il fallback insicuro
-// scatta solo per un errore di certificato/data, con conferma esplicita.
+
+
 OpenStatus openTls(WiFiClientSecure& client, bool& verified, std::string& error) {
     verified = false;
     error.clear();
@@ -1251,7 +1251,7 @@ OpenStatus openTls(WiFiClientSecure& client, bool& verified, std::string& error)
     return OpenStatus::Error;
 }
 
-// Costruisce il path da un Location, accettando solo lo stesso host in HTTPS.
+
 bool redirectPath(const std::string& location, std::string& path) {
     const std::string loc = trim(location);
     if (loc.empty() || hasControlChars(loc)) {
@@ -1314,9 +1314,9 @@ std::string safeFilename(const std::string& name) {
     return shorten(out, 96);
 }
 
-// ---------------------------------------------------------------------------
-//  UI
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawWork(const std::string& title, const std::string& subject,
               const std::string& phase, float fraction, const std::string& detail,
@@ -1411,9 +1411,9 @@ bool prepareNetwork() {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-//  Upload multipart
-// ---------------------------------------------------------------------------
+
+
+
 
 struct UploadResult {
     bool ok = false;
@@ -1610,9 +1610,9 @@ UploadResult uploadFile(const Capture& item, const std::string& key) {
     return result;
 }
 
-// ---------------------------------------------------------------------------
-//  Download potfile
-// ---------------------------------------------------------------------------
+
+
+
 
 struct DownloadResult {
     bool ok = false;
@@ -1634,9 +1634,9 @@ bool backendRename(const std::string& from, const std::string& to, bool sd) {
     return storage::hasLittleFS() && LittleFS.rename(from.c_str(), to.c_str());
 }
 
-// Rename diretto (atomico dove il filesystem lo supporta). Se il rename su
-// file esistente viene rifiutato, si usa un .bak e si ripristina in caso di
-// errore, senza mai lasciare il potfile vecchio sovrascritto a meta'.
+
+
+
 bool replaceFileAtomic(const std::string& from, const std::string& to, bool sd) {
     if (backendRename(from, to, sd)) {
         return true;
@@ -1832,9 +1832,9 @@ DownloadResult downloadPotfile(const std::string& key) {
     return result;
 }
 
-// ---------------------------------------------------------------------------
-//  Elenco e dettaglio catture
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawList(const std::vector<Capture>& items, int selected, int top, int rows,
               bool forUpload) {
@@ -2155,9 +2155,9 @@ void downloadFlow() {
     ui::message("Potfile", message, kModuleName);
 }
 
-// ---------------------------------------------------------------------------
-//  Chiave
-// ---------------------------------------------------------------------------
+
+
+
 
 void setKeyFlow() {
     if (!storage::hasSD()) {
@@ -2209,8 +2209,8 @@ void clearKeyFlow() {
                     kModuleName);
         return;
     }
-    // La chiave puo' esistere su entrambi i filesystem (versioni precedenti):
-    // la revoca deve rimuovere key.txt, .tmp e .bak da SD e LittleFS.
+    
+    
     if (!keyExistsOn(true) && !keyExistsOn(false)) {
         ui::message("Cancella chiave", {"Nessuna chiave salvata."}, kModuleName);
         return;
@@ -2230,9 +2230,9 @@ void clearKeyFlow() {
                 kModuleName);
 }
 
-// ---------------------------------------------------------------------------
-//  Stato e info
-// ---------------------------------------------------------------------------
+
+
+
 
 void statusFlow() {
     const bool sd = useSD();
@@ -2323,7 +2323,7 @@ void infoFlow() {
                 kModuleName);
 }
 
-// Controllo minimo delle funzioni pure: chiave, BSSID e formati potfile.
+
 bool selfTest() {
     std::string key = "0123456789ABCDEF0123456789abcdef";
     if (!normalizeKey(key) || key != "0123456789abcdef0123456789abcdef") {
@@ -2347,7 +2347,7 @@ bool selfTest() {
     }
 
     std::string password;
-    // SSID con ':' e password ultimo campo.
+    
     if (!potfileLinePassword("020000000001:020000000002:ORBIT:TEST:test-pass",
                              password) ||
         password != "test-pass") {
@@ -2380,7 +2380,7 @@ bool selfTest() {
            potfileLooksValid("020000000001:020000000002:ORBIT-TEST:pass");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     g_caFailed = false;
@@ -2412,8 +2412,8 @@ void runMenu() {
         menu.run(true);
     }
 
-    // Se il modulo ha toccato la radio, la si spegne sempre all'uscita,
-    // anche dopo timeout, errori o annullamenti.
+    
+    
     if (g_networkUsed) {
         logger::info("WPA-SEC: uscita, radio spenta");
         wifisetup::disconnect();
@@ -2426,6 +2426,6 @@ void runMenu() {
     g_insecureAck = false;
 }
 
-}  // namespace wpasec
+}  
 
-#endif  // ENABLE_MODULE_WPASEC
+#endif  

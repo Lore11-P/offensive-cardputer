@@ -23,7 +23,7 @@ namespace store {
 namespace {
 
 constexpr uint32_t kHttpTimeoutMs = 20000;
-// Nessun dato per 20 s: la connessione e' da considerare morta.
+
 constexpr uint32_t kStallTimeoutMs = 20000;
 constexpr uint32_t kDrawIntervalMs = 100;
 constexpr size_t kReadChunk = 1024;
@@ -33,19 +33,19 @@ bool isHttps(const std::string& url) {
     return url.rfind("https://", 0) == 0;
 }
 
-// Regole comuni a catalogo e download: niente voci ambigue o oversized.
+
 bool validInfo(const GameInfo& game) {
     if (!validId(game.id) || game.name.empty() || game.name.size() > 24 ||
         game.version.size() > 8 || game.desc.size() > 64 || game.size == 0 ||
         game.size > kMaxGameBytes || !isSha256Hex(game.sha256)) {
         return false;
     }
-    // URL derivato dall'id: il catalogo non puo' puntare a repo esterni.
+    
     return game.url == std::string(kGameBaseUrl) + game.id + ".wren";
 }
 
-// GET solo verso URL https in allowlist, con redirect manuali (max 3).
-// Ritorna il codice HTTP e lascia http aperto; -1 se un hop non e' ammesso.
+
+
 int getAllowlisted(HTTPClient& http, WiFiClientSecure& client, const std::string& url) {
     std::string current = url;
     for (int hop = 0; hop <= kMaxRedirects; ++hop) {
@@ -53,7 +53,7 @@ int getAllowlisted(HTTPClient& http, WiFiClientSecure& client, const std::string
             return -1;
         }
         http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-        http.setReuse(false);  // connection close: utile se manca Content-Length
+        http.setReuse(false);  
         if (!http.begin(client, current.c_str())) {
             return -1;
         }
@@ -72,8 +72,8 @@ int getAllowlisted(HTTPClient& http, WiFiClientSecure& client, const std::string
     return -1;
 }
 
-// Legge il corpo con un tetto massimo. Con Content-Length assente accumula
-// fino a maxBytes + 1 byte: quel byte in piu' segnala il corpo oversized.
+
+
 bool readCapped(HTTPClient& http, size_t maxBytes, std::string& out) {
     const int declared = http.getSize();
     if (declared > static_cast<int>(maxBytes)) {
@@ -87,8 +87,8 @@ bool readCapped(HTTPClient& http, size_t maxBytes, std::string& out) {
     if (stream == nullptr) {
         return false;
     }
-    // Senza Content-Length si legge fino a maxBytes + 1: il byte in piu'
-    // segnala un corpo oversized.
+    
+    
     const size_t target = declared > 0 ? static_cast<size_t>(declared) : maxBytes + 1;
     uint32_t lastData = millis();
     while (out.size() < target) {
@@ -133,7 +133,7 @@ void drawDownload(const std::string& name, size_t done, size_t total) {
     display::push();
 }
 
-}  // namespace
+}  
 
 bool fetchCatalog(std::vector<GameInfo>& out, const std::string& parent) {
     out.clear();
@@ -179,7 +179,7 @@ bool fetchCatalog(std::vector<GameInfo>& out, const std::string& parent) {
         return false;
     }
 
-    // Firma ECDSA: lo SHA-256 da solo non autentica chi pubblica il catalogo.
+    
     WiFiClientSecure sigClient;
     sigClient.setCACert(ota::rootCaPem());
     HTTPClient sigHttp;
@@ -247,8 +247,8 @@ bool downloadGame(const GameInfo& info, const std::string& parent) {
         ui::message("Store", {"!Voce di catalogo non valida."}, parent);
         return false;
     }
-    // Dopo un gioco il WiFi viene spento per liberare heap: riconnetti prima
-    // di scaricare un'altra voce del catalogo.
+    
+    
     if (!wifisetup::ensureConnected(true, parent)) {
         ui::message("Store", {"!Serve una connessione WiFi."}, parent);
         return false;
@@ -343,8 +343,8 @@ bool downloadGame(const GameInfo& info, const std::string& parent) {
         return false;
     }
 
-    // SHA-256 prima di toccare il filesystem: un file corrotto non viene mai
-    // scritto sulla microSD.
+    
+    
     uint8_t digest[32];
     mbedtls_sha256_context sha;
     mbedtls_sha256_init(&sha);
@@ -388,4 +388,4 @@ bool gameInstalled(const GameInfo& info) {
            storage::fileSize(path, true) == info.size;
 }
 
-}  // namespace store
+}  

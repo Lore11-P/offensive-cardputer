@@ -31,7 +31,7 @@ struct GameEntry {
     void (*run)();
 };
 
-// Stessa tabella (etichette e icone) del menu giochi del firmware 2.x.
+
 constexpr GameEntry kGames[] = {
     {"2048", "2048", games::run2048},
     {"Breakout", "games", games::runBreakout},
@@ -53,9 +53,9 @@ constexpr GameEntry kGames[] = {
 };
 constexpr size_t kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 
-// I giochi disegnano in orizzontale. Non si puo' assumere che la rotazione
-// "1" sia landscape su questa variante del pannello: si sceglie la rotazione
-// con width > height e si ripristina quella utente all'uscita.
+
+
+
 uint8_t landscapeRotation() {
     const uint8_t saved = display::rotation();
     if (display::width() > display::height()) {
@@ -80,7 +80,7 @@ void runGame(const GameEntry& game) {
     }
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("Giochi nativi", "Giochi");
@@ -92,4 +92,4 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_native_games
+}  

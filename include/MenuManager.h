@@ -7,8 +7,8 @@
 
 #include "MenuItem.h"
 
-// Menu gerarchico con breadcrumb, lista o griglia di icone.
-// Ogni voce apre un sottomenu/modulo tramite callback.
+
+
 class MenuManager {
 public:
     explicit MenuManager(std::string title, std::string parent = "");
@@ -20,34 +20,34 @@ public:
     void setItems(std::vector<MenuItem> items);
     void setHint(const std::string& hint);
 
-    // Attiva la navigazione a icone. In orizzontale usa 3 colonne, in
-    // verticale 2; il numero di righe dipende dallo spazio disponibile.
+    
+    
     void setGrid(uint8_t columns = 3);
     bool gridMode() const { return mode_ == Mode::Grid; }
 
-    // Menu orizzontale a scorrimento: card centrale grande, voci adiacenti
-    // in anteprima. Sinistra/destra (o su/giu) scorrono con wrap-around.
+    
+    
     void setCarousel();
     bool carouselMode() const { return mode_ == Mode::Carousel; }
 
-    // Callback opzionale per i tasti stampabili (es. F = preferito).
-    // Ritornare true se il tasto e' stato gestito.
+    
+    
     void setTextHandler(std::function<bool(char)> handler);
 
-    // Contesto del menu radice: i moduli che dichiarano "Menu principale"
-    // (o "ORBIT") come padre mostrano il hub da cui sono stati aperti.
-    // nullptr = nessuno.
+    
+    
+    
     static void setRootContext(const char* context);
 
-    // Ciclo di navigazione bloccante fino a ESC (o selezione di una voce,
-    // che esegue la callback e poi torna al menu).
+    
+    
     void run(bool allowBack = true);
     void draw();
 
     int selectedIndex() const;
 
-    // Sposta la selezione su una voce (usato dalle scorciatoie dei moduli:
-    // es. il tasto P salta al comando Power e lo invia).
+    
+    
     void selectIndex(int index);
 
     const std::vector<MenuItem>& items() const;

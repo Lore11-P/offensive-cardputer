@@ -3,11 +3,11 @@
 #include <cmath>
 #include <string>
 
-// Valutatore di espressioni per la calcolatrice.
-// Grammatica: expr := term (('+'|'-') term)*
-//             term := factor (('*'|'/'|'%') factor)*
-//             factor := ('+'|'-') factor | numero | '(' expr ')'
-// '%' e' il resto (fmod), non la percentuale.
+
+
+
+
+
 namespace orbit_tools {
 namespace calc {
 
@@ -137,10 +137,10 @@ struct Parser {
     }
 };
 
-}  // namespace detail
+}  
 
-// true se l'intera stringa e' un'espressione valida e finita.
-// divisionByZero viene impostato quando il calcolo fallisce per un divisore 0.
+
+
 inline bool evaluate(const std::string& text, double& out, bool* divisionByZero = nullptr) {
     if (divisionByZero != nullptr) {
         *divisionByZero = false;
@@ -165,5 +165,5 @@ inline bool evaluate(const std::string& text, double& out, bool* divisionByZero 
     return true;
 }
 
-}  // namespace calc
-}  // namespace orbit_tools
+}  
+}  

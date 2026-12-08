@@ -198,7 +198,7 @@ void drawBackground() {
         const int y1 = kViewTop + (i + 1) * skyH / 8;
         display::g().fillRect(0, y0, 240, std::max(1, y1 - y0), kSky[i]);
     }
-    // Pavimento in prospettiva: bande sempre piu' rade verso l'orizzonte.
+    
     for (int y = kHorizon; y < kViewBottom; ++y) {
         const float depth = static_cast<float>(kViewBottom - y);
         const int band = static_cast<int>(depth * 0.22f) & 1;
@@ -277,7 +277,7 @@ void renderWalls() {
         if (side == 1) {
             factor *= 0.72f;
         }
-        // Variazione cromatica per tessera: rompe la monotonia dei muri.
+        
         const float tint = 0.90f + 0.10f * static_cast<float>((mapX * 7 + mapY * 13) & 3) / 3.0f;
         factor *= tint;
 
@@ -285,7 +285,7 @@ void renderWalls() {
                                   : (g_px + safePerp * rayX);
         wallX -= floorf(wallX);
 
-        uint16_t base = 0x6B4D;  // mattone
+        uint16_t base = 0x6B4D;  
         if (tile == 'X') {
             base = display::kAccent;
         } else if (tile == '1') {
@@ -305,7 +305,7 @@ void renderWalls() {
 
         display::g().fillRect(x, start, kColW, heightPx, color);
 
-        // Giunti orizzontali (corsi di mattoni).
+        
         const int bands = std::max(2, std::min(6, heightPx / 12));
         const int bandH = std::max(1, heightPx / bands);
         for (int b = 1; b < bands; ++b) {
@@ -314,7 +314,7 @@ void renderWalls() {
                 display::g().fillRect(x, y, kColW, 1, mortar);
             }
         }
-        // Giunti verticali sfalsati (opera muraria a corsi alterni).
+        
         for (int b = 0; b < bands; ++b) {
             const int y0 = start + b * bandH;
             const int y1 = (b + 1 >= bands) ? end : start + (b + 1) * bandH;
@@ -377,7 +377,7 @@ void drawEnemies(uint32_t now) {
         const int startCol = std::max(0, screenX - halfCols);
         const int endCol = std::min(kCols - 1, screenX + halfCols);
 
-        // Passo di camminata e lampo bianco quando il nemico viene colpito.
+        
         const int bob = static_cast<int>(std::sin(now * 0.008f + idx * 2.1f) *
                                          static_cast<float>(height) * 0.02f);
         const int top = kHorizon - height / 2 + height / 8 + bob;
@@ -457,7 +457,7 @@ void drawWeapon(uint32_t now) {
     display::g().fillRect(cx - 13, kViewBottom - 5 + bobY / 2, 26, 5, 0x2104);
     display::g().fillRect(cx - 2, muzzleY, 4, 9, 0x8410);
 
-    // Mirino fisso al centro dello schermo.
+    
     display::g().fillRect(120 - 5, kHorizon, 4, 1, display::kTextDim);
     display::g().fillRect(120 + 2, kHorizon, 4, 1, display::kTextDim);
     display::g().fillRect(120 - 1, kHorizon - 5, 1, 4, display::kTextDim);
@@ -588,7 +588,7 @@ void shoot(uint32_t now) {
     }
 }
 
-}  // namespace
+}  
 
 void runDoomLite() {
     g_health = 100;
@@ -745,6 +745,6 @@ void runDoomLite() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

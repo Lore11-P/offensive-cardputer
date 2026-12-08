@@ -13,7 +13,7 @@ constexpr const char* kTag = "settings";
 constexpr const char* kNamespace = "orbit-cfg";
 constexpr uint8_t kDefaultBrightness = 128;
 constexpr uint8_t kDefaultTheme = 0;
-constexpr uint8_t kDefaultRotation = 0;  // 240x135 landscape
+constexpr uint8_t kDefaultRotation = 0;  
 constexpr const char* kDefaultNickname = "ORBIT";
 
 uint8_t s_brightness = kDefaultBrightness;
@@ -35,10 +35,10 @@ void save() {
     nvs_close(handle);
 }
 
-}  // namespace
+}  
 
 void begin() {
-    // Namespace nuovo di OrbitOS 3.0.
+    
     nvs_handle_t handle = 0;
     if (nvs_open(kNamespace, NVS_READONLY, &handle) == ESP_OK) {
         uint8_t value = 0;
@@ -60,7 +60,7 @@ void begin() {
         return;
     }
 
-    // Migrazione dal 2.x: namespace "cardputer-fw", magic "CPF1".
+    
     nvs_handle_t legacy = 0;
     if (nvs_open("cardputer-fw", NVS_READONLY, &legacy) != ESP_OK) {
         return;
@@ -142,4 +142,4 @@ void setNickname(const std::string& value) {
     save();
 }
 
-}  // namespace orbit_settings
+}  

@@ -1,22 +1,22 @@
-// ============================================================================
-//  Radar - modulo di ricostruzione funzionale del "Wi-Fi & BLE Radar ADV"
-//  per M5Stack Cardputer / Cardputer ADV (ESP32-S3), senza codice originale.
-//
-//  Il progetto di riferimento (Zeloksa, closed source) espone tre blocchi
-//  osservabili dalla documentazione pubblica:
-//    - Single Target Radar con HUD "pinpoint" stile contatore Geiger
-//      (barra a 16 segmenti con Peak Hold, indicatori WARMER/COLDER/HOTSPOT);
-//    - Spectrum/Channel Analyzer con vista a barre e a arco su un asse di
-//      frequenza comune, con duty cycle ridotto per la coesistenza TDM
-//      tra radio Wi-Fi e radio BLE (unico radio 2.4 GHz);
-//    - Radar a schermo (PPI) con blip posizionati per intensita' di segnale.
-//
-//  Qui vengono ricostruiti i comportamenti osservabili con API pubbliche:
-//  NimBLE per il BLE, sniffer promiscuo 802.11 per il Wi-Fi e, in via
-//  sperimentale, il motore CSI dell'ESP32-S3 (vedi ENABLE_RADAR_CSI).
-//
-//  Il modulo e' passivo: non trasmette frame 802.11 ne' advertising BLE.
-// ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "RadarMenu.h"
 
@@ -50,17 +50,17 @@
 namespace radar {
 namespace {
 
-// ----------------------------------------------------------------------------
-//  Costanti di misura
-// ----------------------------------------------------------------------------
 
-// Estremi della scala RSSI usata per gauge e barre: -95 dBm = rumore di fondo,
-// -35 dBm = trasmettitore praticamente a contatto con l'antenna.
+
+
+
+
+
 constexpr int kRssiFloor = -95;
 constexpr int kRssiCeil = -35;
 
-// Modello log-distanza a due parametri: RSSI(d) = RSSI(1m) - 10*n*log10(d).
-// -59 dBm a 1 metro e n = 2.2 sono valori tipici per BLE 2.4 GHz indoors.
+
+
 constexpr float kRssiAtOneMeter = -59.0f;
 constexpr float kPathLossExponent = 2.2f;
 constexpr float kMaxRangeMeters = 30.0f;
@@ -78,16 +78,16 @@ constexpr uint32_t kFinderLinkTimeoutMs = 6000;
 
 constexpr uint32_t kCsiCalibrationMs = 8000;
 
-// Limiti di frequenza del grafico "banda" (canali 1..13 + canale BLE 39).
+
 constexpr float kBandFreqMin = 2400.0f;
 constexpr float kBandFreqMax = 2484.0f;
 
-// Canali advertising BLE: 37 = 2402 MHz, 38 = 2426 MHz, 39 = 2480 MHz.
+
 constexpr float kBleAdvFreqMhz[3] = {2402.0f, 2426.0f, 2480.0f};
 
-// ----------------------------------------------------------------------------
-//  Utility
-// ----------------------------------------------------------------------------
+
+
+
 
 const std::string& shortenInto(std::string& scratch, const std::string& text,
                                size_t maxLen) {
@@ -110,8 +110,8 @@ const std::string& shortenInto(std::string& scratch, const char* text,
     return scratch;
 }
 
-// Formattazione su scratch riusato: le schermate del radar ridisegnano a
-// 25-40 fps, quindi ogni std::string temporanea era una malloc per frame.
+
+
 void textFormat(int x, int y, uint16_t color, uint8_t font, const char* fmt,
                 ...) {
     char buffer[96];
@@ -136,14 +136,14 @@ void textCenteredFormat(int y, uint16_t color, uint8_t font, const char* fmt,
     display::textCentered(y, text, color, font);
 }
 
-// Indirizzo BLE nel formato di NimBLEAddress::toString(), ma senza allocare:
-// getNative() conserva i byte in ordine inverso rispetto alla stampa.
+
+
 void formatAddress(char out[18], const uint8_t address[6]) {
     std::snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X", address[5],
                   address[4], address[3], address[2], address[1], address[0]);
 }
 
-// Nome dall'AD raw: stessa precedenza di getName() (complete, poi shortened).
+
 size_t copyDeviceName(NimBLEAdvertisedDevice* device, char* out, size_t cap) {
     out[0] = '\0';
     if (device == nullptr || cap < 2) {
@@ -180,7 +180,7 @@ int clampInt(int value, int low, int high) {
     return value < low ? low : (value > high ? high : value);
 }
 
-// 0% = rumore di fondo, 100% = segnale a contatto.
+
 float rssiToFraction(int rssi) {
     const float span = static_cast<float>(kRssiCeil - kRssiFloor);
     return static_cast<float>(clampInt(rssi - kRssiFloor, 0, static_cast<int>(span))) / span;
@@ -195,13 +195,13 @@ float rssiToMeters(int rssi) {
     return std::min(meters, kMaxRangeMeters * 3.0f);
 }
 
-// ----------------------------------------------------------------------------
-//  Stato BLE condiviso con il task host NimBLE.
-//
-//  Il callback di advertising gira nel task del controller: la lista dei
-//  dispositivi e' protetta da una critical section, i contatori della vista
-//  "banda" sono semplici incrementi volatili (valori statistici).
-// ----------------------------------------------------------------------------
+
+
+
+
+
+
+
 
 struct BleDevice {
     char address[18] = {0};
@@ -215,15 +215,15 @@ struct BleDevice {
 portMUX_TYPE g_deviceMux = portMUX_INITIALIZER_UNLOCKED;
 BleDevice g_devices[kMaxDevices];
 int g_deviceCount = 0;
-// Snapshot riusato dal task UI: 24 slot in BSS invece che sullo stack a ogni
-// frame (la copia avviene sotto critical section, come prima).
+
+
 BleDevice g_deviceSnapshot[kMaxDevices];
 
 volatile bool g_trackDevices = false;
 volatile bool g_countAdverts = false;
 volatile uint32_t g_advertCount = 0;
 
-// Finder: bersaglio selezionato, confrontato sui byte nativi del MAC.
+
 uint8_t g_targetAddr[6] = {0};
 volatile bool g_hasTarget = false;
 volatile int g_targetRssi = kRssiFloor;
@@ -268,8 +268,8 @@ void pruneDevices(uint32_t maxAgeMs) {
 }
 
 void rememberDevice(const uint8_t address[6], const char* name, int rssi) {
-    // Il testo dell'indirizzo si ricava dai byte nativi: nessuna allocazione
-    // nel callback NimBLE, che gira per ogni advertising ricevuto.
+    
+    
     char text[18];
     formatAddress(text, address);
     const uint32_t now = millis();
@@ -330,15 +330,15 @@ public:
     }
 };
 
-// Un solo oggetto callback condiviso: lo scanner globale conserva il puntatore
-// tra una schermata e l'altra.
+
+
 RadarAdvertiseCallbacks g_scanCallbacks;
 
 void ensureBle() {
     if (NimBLEDevice::getInitialized()) {
         return;
     }
-    // NimBLEDevice::init() non restituisce un esito: si verifica dopo.
+    
     NimBLEDevice::init("CardputerFW");
     if (NimBLEDevice::getInitialized()) {
         logger::info("NimBLE: inizializzata, heap=%u", static_cast<unsigned>(ESP.getFreeHeap()));
@@ -347,21 +347,21 @@ void ensureBle() {
     }
 }
 
-// Finestra di scansione NON bloccante.
-//
-// La variante bloccante di NimBLEScan::start() resta in ulTaskNotifyTake su
-// un evento di fine scansione che, se il controller risponde BLE_HS_EALREADY
-// o non completa, non arriva mai: la UI si pianta e non risponde piu' ai tasti.
-// Qui si usa la variante con callback (ritorna subito), si attendono i tasti e
-// si chiude la finestra con un timeout di sicurezza.
+
+
+
+
+
+
+
 navigation::EventData scanWindow(NimBLEScan* scan, uint32_t durationMs,
                                  const std::function<void()>& draw = nullptr) {
     navigation::EventData relevant;
     if (scan == nullptr) {
         return relevant;
     }
-    // NimBLEScan::start() vuole i secondi: la finestra resta comunque limitata
-    // dal deadline qui sotto.
+    
+    
     scan->start(std::max<uint32_t>(1, durationMs / 1000), nullptr, false);
     const uint32_t deadline = millis() + durationMs + 1500;
     uint32_t lastDraw = 0;
@@ -376,8 +376,8 @@ navigation::EventData scanWindow(NimBLEScan* scan, uint32_t durationMs,
             ev.type == navigation::Event::Right) {
             relevant = ev;
         }
-        // Disegno durante la finestra: e' questo che rende fluida l'animazione
-        // (prima si ridisegnava solo tra una finestra e l'altra, ~4 fps).
+        
+        
         if (draw && (millis() - lastDraw) >= 40) {
             lastDraw = millis();
             draw();
@@ -394,24 +394,24 @@ navigation::EventData scanWindow(NimBLEScan* scan, uint32_t durationMs,
 }
 
 void configureScan(NimBLEScan* scan, RadarAdvertiseCallbacks* callbacks, bool active) {
-    scan->setAdvertisedDeviceCallbacks(callbacks, true);  // true = ricevi i duplicati
+    scan->setAdvertisedDeviceCallbacks(callbacks, true);  
     scan->setActiveScan(active);
     scan->setInterval(100);
-    scan->setWindow(100);  // duty 100%: serve per la misura di densita'
-    // La lista e' gestita dai callback: lo stack non deve accumulare advertiser
-    // (con 0 NimBLE invoca il callback e scarta subito il device).
+    scan->setWindow(100);  
+    
+    
     scan->setMaxResults(0);
 }
 
-// ----------------------------------------------------------------------------
-//  Disegno: primitive riusate da tutte le schermate del modulo.
-// ----------------------------------------------------------------------------
 
-// Arco graduato da 135 a 405 gradi (apertura verso il basso).
+
+
+
+
 void drawArcGauge(int cx, int cy, int radius, float fraction, uint16_t color) {
     constexpr int kSteps = 36;
-    constexpr float kStart = 2.356194f;  // 135 gradi
-    constexpr float kSpan = 4.712389f;   // 270 gradi
+    constexpr float kStart = 2.356194f;  
+    constexpr float kSpan = 4.712389f;   
     fraction = std::max(0.0f, std::min(1.0f, fraction));
     for (int i = 0; i <= kSteps; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(kSteps);
@@ -423,7 +423,7 @@ void drawArcGauge(int cx, int cy, int radius, float fraction, uint16_t color) {
     }
 }
 
-// Barra a segmenti con indicatore di picco (Peak Hold), come nell'HUD originale.
+
 void drawSegmentBar(int x, int y, int w, int h, int segments, float fraction, float peak,
                     uint16_t color) {
     const int gap = 2;
@@ -439,7 +439,7 @@ void drawSegmentBar(int x, int y, int w, int h, int segments, float fraction, fl
                           display::kWhite);
 }
 
-// Testo centrato su un asse verticale arbitrario (usato dentro i gauge).
+
 void textCenteredAt(int centerX, int y, const std::string& text, uint16_t color,
                     uint8_t font = 0) {
     const int width = display::textWidth(text, font);
@@ -474,7 +474,7 @@ uint16_t levelColor(int rssi) {
     return display::kInfo;
 }
 
-// Elenco scorrevole in stile scuro, come i selettori del modulo WiFi.
+
 int chooseList(const std::string& title, const std::string& parent,
                const std::vector<std::string>& labels, const std::string& hint) {
     if (labels.empty()) {
@@ -544,9 +544,9 @@ int chooseList(const std::string& title, const std::string& parent,
     }
 }
 
-// ----------------------------------------------------------------------------
-//  1) Finder BLE "hot/cold" (Single Target Radar)
-// ----------------------------------------------------------------------------
+
+
+
 
 struct DeviceRow {
     std::string label;
@@ -556,14 +556,14 @@ struct DeviceRow {
     int rssi = kRssiFloor;
 };
 
-// --- Direzione stimata con la bussola ---------------------------------------
-//
-// L'RSSI da solo non da' la direzione. Il trucco (lo stesso del progetto
-// originale) e' ruotare su se stessi tenendo il device al petto: il segnale
-// cresce quando il corpo non scherma piu' il bersaglio. Si accumula il massimo
-// di RSSI per settore di heading e si indica il settore vincente: la freccia
-// mostra di quanto ruotare per riallinearsi.
-constexpr int kDirBins = 24;  // 15 gradi per settore
+
+
+
+
+
+
+
+constexpr int kDirBins = 24;  
 
 int16_t g_dirRssi[kDirBins];
 int g_dirPeakBin = -1;
@@ -618,10 +618,10 @@ float peakHeading() {
            (360.0f / static_cast<float>(kDirBins));
 }
 
-// Intervallo del tic del finder in funzione di sensibilita' e RSSI.
-// Livello 1 = curva ripida (il tic accelera solo da molto vicino),
-// livello 5 = molto reattivo (accelera gia' a media distanza).
-// Usato sia dal finder sia dall'anteprima nella schermata di impostazione.
+
+
+
+
 int beepIntervalMs(int level, int rssi) {
     const float slope = 8.0f - static_cast<float>(clampInt(level, 1, 5) - 1) * 1.5f;
     const float raw = 20.0f + static_cast<float>(kRssiCeil - rssi) * slope;
@@ -671,14 +671,14 @@ void drawFinderFrame(const std::string& name, const std::string& address, int rs
     }
     display::text(6, 100, trendText, trendColor, 2);
 
-    // --- Radar direzionale con bussola -------------------------------------
+    
     const int cx = 182;
     const int cy = 66;
     const int radius = 40;
     display::g().drawCircle(cx, cy, radius, display::kPanel);
     display::g().drawCircle(cx, cy, radius - 12, display::kPanel);
 
-    // Tacche del compasso: ruotano con l'heading letto dal giroscopio.
+    
     for (int deg = 0; deg < 360; deg += 45) {
         const float angle =
             (static_cast<float>(deg) - g_heading) * 0.0174533f - 1.5707963f;
@@ -688,7 +688,7 @@ void drawFinderFrame(const std::string& name, const std::string& address, int rs
         const int y2 = cy + static_cast<int>(std::sin(angle) * radius);
         display::g().drawLine(x1, y1, x2, y2, display::kTextDim);
     }
-    // Muso del device: fisso in alto, e' il riferimento 0 gradi.
+    
     display::g().fillTriangle(cx, cy - radius - 7, cx - 4, cy - radius + 1, cx + 4,
                               cy - radius + 1, display::kNeoYellow);
 
@@ -736,7 +736,7 @@ void drawFinderFrame(const std::string& name, const std::string& address, int rs
 }
 
 void runBleFinder() {
-    powertimer::Hold hold;  // schermata di monitoraggio: niente spegnimento
+    powertimer::Hold hold;  
     ensureBle();
     NimBLEScan* scan = NimBLEDevice::getScan();
     if (scan == nullptr) {
@@ -744,7 +744,7 @@ void runBleFinder() {
         return;
     }
 
-    // Fase 1: elenco dei dispositivi presenti.
+    
     resetDevices();
     g_hasTarget = false;
     g_countAdverts = false;
@@ -761,7 +761,7 @@ void runBleFinder() {
             scan->stop();
             return;
         }
-        // Finestre da 800 ms: piu' tempo per le SCAN_RESPONSE (nome del device).
+        
         if (scanWindow(scan, 800).type == navigation::Event::Back) {
             g_trackDevices = false;
             scan->stop();
@@ -823,7 +823,7 @@ void runBleFinder() {
         return;
     }
 
-    // Fase 2: inseguimento del bersaglio con HUD hot/cold.
+    
     const DeviceRow target = rows[static_cast<size_t>(choice)];
     std::memcpy(g_targetAddr, target.bytes, 6);
     g_hasTarget = true;
@@ -831,7 +831,7 @@ void runBleFinder() {
     g_targetHits = 0;
     g_targetLastMs = 0;
     g_trackDevices = false;
-    configureScan(scan, &g_scanCallbacks, false);  // passivo: non genera traffico extra
+    configureScan(scan, &g_scanCallbacks, false);  
 
     int ema = kRssiFloor;
     int previousEma = kRssiFloor;
@@ -844,9 +844,9 @@ void runBleFinder() {
 
     navigation::waitRelease();
 
-    // Bussola: serve per sapere di quanto si e' ruotato mentre si cerca il
-    // massimo di segnale. Se l'IMU non c'e', il finder resta usabile come
-    // hot/cold ma senza freccia.
+    
+    
+    
     g_compassOk = compass::begin();
     resetDirection();
     g_heading = 0.0f;
@@ -870,8 +870,8 @@ void runBleFinder() {
         const int sample = g_targetRssi;
         g_targetRssi = kRssiFloor;
 
-        // Disegno a ~25 fps mentre la scansione procede: e' questo che rende
-        // fluida l'animazione (bussola, freccia e sweep).
+        
+        
         const auto drawFrame = [&]() {
             if (g_compassOk) {
                 compass::update();
@@ -885,8 +885,8 @@ void runBleFinder() {
                             g_targetHits);
         };
 
-        // Finestra non bloccante: il tasto back resta reattivo e non si puo'
-        // restare appesi in attesa dell'evento di fine scansione.
+        
+        
         drawFrame();
         const navigation::EventData windowEvent =
             scanWindow(scan, kFinderSliceMs, drawFrame);
@@ -902,17 +902,17 @@ void runBleFinder() {
             if (ema <= kRssiFloor) {
                 ema = sample;
             } else {
-                ema = (ema * 3 + sample) / 4;  // media mobile esponenziale
+                ema = (ema * 3 + sample) / 4;  
             }
             peak = std::max(peak, rssiToFraction(sample));
-            // Ogni campione viene associato all'heading in cui e' arrivato:
-            // il settore con il segnale piu' forte e' la direzione stimata.
+            
+            
             if (g_compassOk) {
                 compass::update();
                 sampleDirection(compass::heading(), sample);
             }
         } else {
-            peak *= 0.985f;  // decadimento lento del picco
+            peak *= 0.985f;  
         }
 
         const uint32_t now = millis();
@@ -925,13 +925,13 @@ void runBleFinder() {
             nextTrend = now + 900;
         }
 
-        // Tic del contatore Geiger: piu' ci si avvicina (RSSI alto), piu' il
-        // tic e' fitto e piu' il tono sale. Quando la freccia e' allineata il
-        // tic passa a un tono acuto, per confermare la direzione.
+        
+        
+        
         if (sound && heard && now >= nextBeep) {
             const float fraction = rssiToFraction(ema);
-            // Velocita' del tic pilotata dalla sensibilita' scelta in
-            // Radar > Sensibilita (20 ms a contatto, fino a 900 ms lontano).
+            
+            
             const uint32_t interval =
                 static_cast<uint32_t>(beepIntervalMs(config::radarSensitivity(), ema));
             float delta = peakHeading() - g_heading;
@@ -951,22 +951,22 @@ void runBleFinder() {
             lastHeapLog = now;
             logger::info("Radar finder: heap=%u B", static_cast<unsigned>(ESP.getFreeHeap()));
         }
-        // Il frame successivo lo disegna la prossima finestra di scansione.
+        
     }
 
     g_hasTarget = false;
     scan->stop();
     navigation::waitRelease();
-    // Lo stack BLE resta inizializzato: deinit/init ripetuti rendevano fragile
-    // la reinizializzazione (scansioni successive senza risultati).
+    
+    
 }
 
-// ----------------------------------------------------------------------------
-//  2) Radar PPI: tutti i dispositivi come blip posizionati sullo schermo
-// ----------------------------------------------------------------------------
+
+
+
 
 uint32_t hashAddress(const char* text) {
-    uint32_t hash = 2166136261u;  // FNV-1a: angolo stabile per lo stesso MAC
+    uint32_t hash = 2166136261u;  
     for (const char* p = text; *p != '\0'; ++p) {
         hash ^= static_cast<uint8_t>(*p);
         hash *= 16777619u;
@@ -988,7 +988,7 @@ void drawPpi(const BleDevice* devices, int count, uint32_t sweepMs) {
     display::g().drawFastHLine(cx - radius, cy, radius * 2, display::kPanel);
     display::g().drawFastVLine(cx, cy - radius, radius * 2, display::kPanel);
 
-    // Sweep con scia di 4 segmenti sempre piu' tenui.
+    
     const float sweepAngle = static_cast<float>(sweepMs % 3000) / 3000.0f * 6.283185f;
     for (int trail = 0; trail < 4; ++trail) {
         const float angle = sweepAngle - static_cast<float>(trail) * 0.12f;
@@ -1009,8 +1009,8 @@ void drawPpi(const BleDevice* devices, int count, uint32_t sweepMs) {
         }
         ++active;
         const float fraction = rssiToFraction(devices[i].rssi);
-        // I blip sono ancorati al mondo: ruotando il corpo ruotano sul display
-        // (heading relativo della bussola), come su un radar vero.
+        
+        
         const float angle =
             (static_cast<float>(hashAddress(devices[i].address) % 360) - g_heading) * 0.0174533f;
         const int distance = static_cast<int>((1.0f - fraction) * radius) + 6;
@@ -1049,7 +1049,7 @@ void drawPpi(const BleDevice* devices, int count, uint32_t sweepMs) {
 }
 
 void runBleRadar() {
-    powertimer::Hold hold;  // schermata di monitoraggio: niente spegnimento
+    powertimer::Hold hold;  
     ensureBle();
     NimBLEScan* scan = NimBLEDevice::getScan();
     if (scan == nullptr) {
@@ -1062,7 +1062,7 @@ void runBleRadar() {
     g_countAdverts = false;
     g_trackDevices = true;
     configureScan(scan, &g_scanCallbacks, false);
-    // Bussola attiva anche qui: i blip ruotano con il corpo.
+    
     g_compassOk = compass::begin();
 
     uint32_t nextPrune = millis() + 5000;
@@ -1072,9 +1072,9 @@ void runBleRadar() {
         if (navigation::poll().type == navigation::Event::Back) {
             break;
         }
-        // Disegno durante la finestra: sweep fluido a ~25 fps. Il disegno viene
-        // fatto anche fuori dalla finestra, cosi' se la scansione non parte lo
-        // schermo continua comunque ad animarsi invece di restare fermo.
+        
+        
+        
         const auto drawFrame = [&]() {
             if (g_compassOk) {
                 compass::update();
@@ -1096,19 +1096,19 @@ void runBleRadar() {
     g_trackDevices = false;
     scan->stop();
     navigation::waitRelease();
-    // Nessun deinit: vedi la nota in runBleFinder.
+    
 }
 
-// ----------------------------------------------------------------------------
-//  3) Vista "banda" 2.4 GHz: canali Wi-Fi 1..13 e canali advertising BLE 37/38/39
-//
-//  Il Wi-Fi viene misurato davvero, canale per canale, con lo sniffer
-//  promiscuo (frame e byte ricevuti nella finestra di dwell). Il BLE viene
-//  misurato come advertising rate aggregato: il controller salta internamente
-//  tra i canali 37/38/39 e l'API NimBLE non espone il canale di ricezione.
-//  Poiche' un advertiser ripete lo stesso PDU su tutti e tre i canali, il rate
-//  per canale e' stimato pari al rate aggregato osservato (valore marcato ~).
-// ----------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
 
 volatile uint32_t g_wifiWindowFrames = 0;
 volatile bool g_sniffing = false;
@@ -1150,8 +1150,8 @@ bool beginSniffer() {
     return true;
 }
 
-// Il ricevitore promiscuo viene acceso solo durante la finestra Wi-Fi: la radio
-// e' una sola, quindi la finestra BLE (TDM) deve trovare il Wi-Fi spento.
+
+
 bool setSnifferActive(bool active) {
     if (esp_wifi_set_promiscuous(active) != ESP_OK) {
         return false;
@@ -1202,17 +1202,17 @@ void drawBandChart(const BandReading& reading, int activeChannel, bool blePhase,
                                                               : display::kAccent);
         display::g().fillRect(x - 3, kBase - height, 6, height, color);
         display::g().drawFastHLine(x - 3, kBase - peakHeight - 1, 6, display::kWhite);
-        // Canale in misura in questo istante: cornice e tacca di scansione,
-        // e' quello che da' la sensazione di "radar" che scorre.
+        
+        
         if (!blePhase && channel == activeChannel) {
             display::g().drawRect(x - 4, kBase - kMaxHeight - 2, 8, kMaxHeight + 3,
                                   display::kNeoYellow);
             display::g().fillRect(x - 1, kBase + 1, 3, 3, display::kNeoYellow);
         }
     }
-    // Canali advertising BLE sulla stessa scala di frequenza. Il numero di
-    // canale e' scritto in alto, sopra le barre, per non finire sopra le
-    // etichette dei canali Wi-Fi.
+    
+    
+    
     for (int i = 0; i < 3; ++i) {
         const int x = bandFrequencyToX(kBleAdvFreqMhz[i], kLeft, kRight);
         const float value = reading.bleChannelPps[i];
@@ -1259,7 +1259,7 @@ void drawBandChart(const BandReading& reading, int activeChannel, bool blePhase,
 }
 
 void runBand() {
-    powertimer::Hold hold;  // schermata di monitoraggio: niente spegnimento
+    powertimer::Hold hold;  
     if (!beginSniffer()) {
         endSniffer();
         ui::message("Banda 2.4 GHz", {"!Sniffer Wi-Fi non disponibile."}, "Radar");
@@ -1273,10 +1273,10 @@ void runBand() {
         configureScan(scan, &g_scanCallbacks, false);
     }
 
-    // Macchina a stati non bloccante: un canale WiFi per finestra, poi una
-    // finestra BLE, mentre il grafico viene ridisegnato a ogni giro di loop.
-    // Prima ogni ciclo misurava 13 canali + BLE e poi aspettava: per questo
-    // sembrava "scansionare di continuo" a scatti.
+    
+    
+    
+    
     BandReading reading;
     int channel = 1;
     bool blePhase = false;
@@ -1304,14 +1304,14 @@ void runBand() {
                 reading.wifiMs += elapsed;
                 ++channel;
                 if (channel > kWifiChannelCount) {
-                    // Giro WiFi completo: finestra BLE (la radio e' una sola).
+                    
                     setSnifferActive(false);
                     blePhase = true;
                     g_advertCount = 0;
                     g_countAdverts = true;
                     if (scan != nullptr) {
-                        // Secondi, non millisecondi; la durata reale e' gestita
-                        // da kBleBandSliceMs nel ciclo.
+                        
+                        
                         scan->start(1, nullptr, false);
                     }
                     phaseStart = now;
@@ -1345,7 +1345,7 @@ void runBand() {
             for (int i = 0; i < kWifiChannelCount; ++i) {
                 reading.totalWifiPps += reading.wifiPps[i];
             }
-            // Nuovo giro.
+            
             blePhase = false;
             channel = 1;
             reading.wifiMs = 0;
@@ -1367,17 +1367,17 @@ void runBand() {
     navigation::waitRelease();
 }
 
-// ----------------------------------------------------------------------------
-//  4) Presenza via CSI (Channel State Information)
-//
-//  API verificate sul core in uso (arduino-esp32 2.0.16 / IDF 4.4.5):
-//    esp_wifi_set_csi_rx_cb(), esp_wifi_set_csi_config(), esp_wifi_set_csi()
-//  sono dichiarate per ESP32-S3 e CONFIG_ESP32_WIFI_CSI_ENABLED=1 nella
-//  sdkconfig precompilata. Il limite pratico e' il traffico: senza un AP che
-//  generi frame verso la stazione, arrivano solo i beacon degli AP vicini
-//  (tipicamente 10..30 frame/s) e la sensibilita' e' molto inferiore a quella
-//  del progetto originale, che inietta traffico a 290..320 pkt/s.
-// ----------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
 
 #if ENABLE_RADAR_CSI
 
@@ -1500,7 +1500,7 @@ void drawCsi(int channel, bool calibrating, int progressPercent, float energy, f
 }
 
 void runCsi() {
-    powertimer::Hold hold;  // schermata di monitoraggio: niente spegnimento
+    powertimer::Hold hold;  
     uint8_t channel = 6;
     bool calibrating = true;
     uint32_t calibrationStart = millis();
@@ -1555,9 +1555,9 @@ void runCsi() {
 
         const uint32_t now = millis();
         if (now >= nextSample) {
-            nextSample = now + 40;  // 25 Hz
-            // Se i frame CSI si fermano il valore resta congelato: senza questo
-            // "MOVIMENTO" si blocca su un livello costante non veritiero.
+            nextSample = now + 40;  
+            
+            
             const bool stale =
                 (g_csiLastMs == 0) || (now - g_csiLastMs > 1000);
             const float energy = stale ? 0.0f : static_cast<float>(g_csiEnergy);
@@ -1587,8 +1587,8 @@ void runCsi() {
                 }
             } else if (baseline > 0.0f) {
                 const float delta = ema - baseline;
-                // Spike rejector: un salto oltre 6 deviazioni e' tipicamente un
-                // aggiustamento di AGC del ricevitore, non movimento reale.
+                
+                
                 if (std::fabs(delta) < deviation * 6.0f) {
                     motion = motion * 0.9f + std::min(1.0f, std::fabs(delta) / (deviation * 6.0f)) * 0.1f;
                 } else {
@@ -1611,14 +1611,14 @@ void runCsi() {
     navigation::waitRelease();
 }
 
-#endif  // ENABLE_RADAR_CSI
+#endif  
 
-// ----------------------------------------------------------------------------
-//  Info radio: utile in campo per capire cosa e' compilato e quanta RAM resta.
-// ----------------------------------------------------------------------------
 
-// Impostazione della sensibilita': mostra l'anteprima della velocita' del tic
-// a tre livelli di segnale, cosi' si sceglie l'effetto e non un numero astratto.
+
+
+
+
+
 void runSensitivity() {
     navigation::waitRelease();
     for (;;) {
@@ -1672,7 +1672,7 @@ void showRadioInfo() {
     ui::message("Info radio", lines, "Radar");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("Radar", "Menu principale");
@@ -1689,6 +1689,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace radar
+}  
 
-#endif  // ENABLE_MODULE_RADAR
+#endif  

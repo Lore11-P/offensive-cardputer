@@ -17,7 +17,7 @@ extern "C" {
 #include "../third_party/tweetnacl.h"
 }
 
-// TweetNaCl expects the application to provide this symbol.
+
 extern "C" void randombytes(unsigned char* data, unsigned long long length) {
     esp_fill_random(data, static_cast<size_t>(length));
 }
@@ -43,25 +43,25 @@ constexpr size_t kPublicKeySize = 32;
 constexpr size_t kSignatureSize = 64;
 constexpr size_t kMaxPeers = 16;
 constexpr size_t kMaxNickname = 15;
-constexpr size_t kMaxDecompressed = 65535;  // file TLVs are ~45 KB
+constexpr size_t kMaxDecompressed = 65535;  
 
-// BitChat rejects live packets whose clock differs by more than ten minutes.
-constexpr uint64_t kMinTimestampMs = 1704067200000ULL;  // 2024-01-01T00:00:00Z
-constexpr uint64_t kMaxTimestampMs = 4102444800000ULL;  // 2100-01-01T00:00:00Z
+
+constexpr uint64_t kMinTimestampMs = 1704067200000ULL;  
+constexpr uint64_t kMaxTimestampMs = 4102444800000ULL;  
 constexpr uint64_t kMaxAnnounceSkewMs = 10ULL * 60ULL * 1000ULL;
 
 struct PacketView {
     uint8_t version;
-    size_t headerSize;  // 14 for v1, 16 for v2 (4-byte payload length)
+    size_t headerSize;  
     uint8_t type;
     uint8_t ttl;
     uint8_t flags;
     uint64_t timestamp;
     const uint8_t* sender;
-    const uint8_t* recipient;  // nullptr when the flag is absent
+    const uint8_t* recipient;  
     const uint8_t* payload;
     size_t payloadLen;
-    const uint8_t* signature;  // nullptr when the flag is absent
+    const uint8_t* signature;  
 };
 
 struct AnnounceKeys {
@@ -123,8 +123,8 @@ size_t boundedLength(const char* text, size_t cap) {
     return len;
 }
 
-// Official MessagePadding.optimalBlockSize(): the +16 headroom and the
-// 1..255 pad guard are both part of the signed preimage rule.
+
+
 size_t paddedFrameSize(size_t unpadded) {
     const size_t total = unpadded + 16;
     size_t block = unpadded;
@@ -147,8 +147,8 @@ void applyPadding(uint8_t* out, size_t written, size_t target) {
     }
 }
 
-// Copies UTF-8 text without splitting a multi-byte sequence and replaces
-// control bytes so a peer cannot inject terminal escapes into the UI.
+
+
 size_t copyDisplayText(char* dst, size_t dstCap, const uint8_t* src, size_t len) {
     size_t take = len < dstCap - 1 ? len : dstCap - 1;
     while (take > 0 && take < len && (src[take] & 0xC0) == 0x80) {
@@ -201,8 +201,8 @@ size_t writePrefix(uint8_t* out, uint8_t type, uint8_t ttl, uint64_t timestamp,
     return pos;
 }
 
-// TweetNaCl only exposes the attached-signature API. Attached output is
-// signature || message, and verification needs a separate output buffer.
+
+
 bool signDetached(const uint8_t* message, size_t len, const uint8_t secretKey[64],
                   uint8_t signature[64]) {
     uint8_t* signedMessage = static_cast<uint8_t*>(std::malloc(len + kSignatureSize));
@@ -221,8 +221,8 @@ bool signDetached(const uint8_t* message, size_t len, const uint8_t secretKey[64
 
 bool verifyDetached(const uint8_t* message, size_t len, const uint8_t signature[64],
                     const uint8_t publicKey[32]) {
-    // TweetNaCl's crypto_sign_open uses both buffers as 128-byte point
-    // scratch space and copies signature||message before verifying.
+    
+    
     const size_t capacity = len + kSignatureSize + 128;
     uint8_t* signedMessage = static_cast<uint8_t*>(std::malloc(capacity));
     uint8_t* recovered = static_cast<uint8_t*>(std::malloc(capacity));
@@ -274,16 +274,16 @@ bool parseAnnouncement(const uint8_t* payload, size_t len, AnnounceKeys* out) {
                 hasSigning = true;
                 break;
             default:
-                break;  // forward compatible: skip unknown TLVs
+                break;  
         }
         pos += valueLen;
     }
-    // The official TLV reader tolerates a lone trailing type byte.
+    
     return (pos == len || pos == len - 1) && hasNickname && hasNoise && hasSigning;
 }
 
-// Wire payload when IS_COMPRESSED is set: u16 original size BE, then a raw
-// DEFLATE stream (RFC 1951, no zlib header), as both official clients emit.
+
+
 bool decompressPayload(const uint8_t* payload, size_t len, size_t sizeFieldBytes,
                        uint8_t** out, size_t* outLen) {
     if (len < sizeFieldBytes) {
@@ -294,14 +294,14 @@ bool decompressPayload(const uint8_t* payload, size_t len, size_t sizeFieldBytes
     if (originalLen == 0 || originalLen > kMaxDecompressed) {
         return false;
     }
-    // One spare byte distinguishes "exactly originalLen" from a stream that
-    // expands past the declared size.
+    
+    
     uint8_t* buffer = static_cast<uint8_t*>(std::malloc(originalLen + 1));
     if (buffer == nullptr) {
         return false;
     }
-    // The official clients use raw DEFLATE; witchat wraps it in a zlib header
-    // (78 01/5e/9c/da) with a 4-byte Adler-32 tail. Accept both.
+    
+    
     size_t streamOffset = sizeFieldBytes;
     size_t streamLen = len - sizeFieldBytes;
     bool zlibWrapped = false;
@@ -312,7 +312,7 @@ bool decompressPayload(const uint8_t* payload, size_t len, size_t sizeFieldBytes
             0) {
         zlibWrapped = true;
         streamOffset = sizeFieldBytes + 2;
-        streamLen = len - sizeFieldBytes - 2;  // deflate + Adler-32
+        streamLen = len - sizeFieldBytes - 2;  
     }
     unsigned long destLen = originalLen + 1;
     unsigned long srcLen = streamLen;
@@ -358,7 +358,7 @@ bool parseHeader(const uint8_t* data, size_t len, PacketView* packet) {
     }
     if ((packet->flags & kFlagIsCompressed) != 0 &&
         payloadLen < (version == 1 ? 2u : 4u)) {
-        return false;  // [u16/u32 original size][deflate]
+        return false;  
     }
 
     size_t pos = headerSize;
@@ -386,7 +386,7 @@ bool parseHeader(const uint8_t* data, size_t len, PacketView* packet) {
         packet->signature = data + pos;
         pos += kSignatureSize;
     }
-    // Anything after `pos` is PKCS#7 padding; the header lengths are authoritative.
+    
     return packet->type == kTypeAnnounce || packet->type == kTypeMessage ||
            packet->type == kTypeFragment || packet->type == kTypeFile;
 }
@@ -407,9 +407,9 @@ bool verifyPacket(const PacketView& packet, const uint8_t publicKey[32]) {
     if (preimageLen > kMaxPacket) {
         return false;
     }
-    // Large frames (>2048) are unpadded: the wire frame minus the signature is
-    // already the preimage. Verify in place (TTL=0, signature bit clear) to
-    // avoid a second 45 KB allocation on a heap this tight.
+    
+    
+    
     if (preimageLen == unsignedLen) {
         uint8_t* header = const_cast<uint8_t*>(packet.sender) - packet.headerSize;
         const uint8_t savedTtl = header[2];
@@ -444,14 +444,14 @@ bool buildSignedPacket(uint8_t type, const Identity& identity, const uint8_t* re
     const size_t unsignedLen = kHeaderSize + kPeerIdSize + recipientLen + payloadLen;
     const size_t withSignature = unsignedLen + kSignatureSize;
     const size_t preimageLen = paddedFrameSize(unsignedLen);
-    // BLEOutboundPacketPolicy sends announce/message frames unpadded; only the
-    // Ed25519 preimage is padded.
+    
+    
     if (withSignature > kMaxPacket || preimageLen > kMaxPacket || cap < withSignature) {
         return false;
     }
 
-    // Senza RTC il clock è uptime (1970): un pacchetto così viene scartato
-    // dagli altri per freshness, quindi meglio non costruirlo affatto.
+    
+    
     const uint64_t timestamp = nowMs();
     if (timestamp < kMinTimestampMs || timestamp > kMaxTimestampMs) {
         return false;
@@ -494,7 +494,7 @@ bool readNickname(nvs_handle_t handle, char out[16]) {
     if (nvs_get_str(handle, kKeyNickname, stored, &len) != ESP_OK) {
         return false;
     }
-    // nvs_get_str reports the trailing NUL in `len`.
+    
     copyDisplayText(out, 16, reinterpret_cast<const uint8_t*>(stored),
                     boundedLength(stored, len));
     return true;
@@ -504,7 +504,7 @@ bool finishIdentity(Identity* identity) {
     if (crypto_scalarmult_base(identity->noisePub, identity->noisePriv) != 0) {
         return false;
     }
-    // TweetNaCl secret key layout is seed(32) || public(32).
+    
     std::memcpy(identity->signPub, identity->signPriv + 32, kPublicKeySize);
     return derivePeerId(identity->noisePub, identity->peerId);
 }
@@ -580,7 +580,7 @@ CachedPeer lookupPeer(const uint8_t peerId[8]) {
     return cached;
 }
 
-}  // namespace
+}  
 
 bool identityLoad(Identity* out) {
     if (out == nullptr || !ensureNvs()) {
@@ -594,7 +594,7 @@ bool identityLoad(Identity* out) {
     const bool haveKeys = readBlob(handle, kKeyNoise, identity.noisePriv, sizeof(identity.noisePriv)) &&
                           readBlob(handle, kKeySign, identity.signPriv, sizeof(identity.signPriv));
     if (haveKeys) {
-        readNickname(handle, identity.nickname);  // keeps "ORBIT" when absent
+        readNickname(handle, identity.nickname);  
     }
     nvs_close(handle);
     if (!haveKeys || !finishIdentity(&identity)) {
@@ -664,7 +664,7 @@ uint64_t nowMs() {
         portEXIT_CRITICAL(&g_clockMux);
         candidate = static_cast<uint64_t>(esp_timer_get_time() / 1000) + offset;
     }
-    // A late RTC/NTP correction must not move the wire clock backwards.
+    
     portENTER_CRITICAL(&g_clockMux);
     if (candidate < g_lastNowMs) {
         candidate = g_lastNowMs;
@@ -681,7 +681,7 @@ void syncClockFromPeer(uint64_t peerTimestampMs) {
     }
     const time_t seconds = std::time(nullptr);
     if (seconds >= static_cast<time_t>(kMinTimestampMs / 1000)) {
-        return;  // a real RTC/NTP clock wins
+        return;  
     }
     const uint64_t uptimeMs = static_cast<uint64_t>(esp_timer_get_time() / 1000);
     if (peerTimestampMs <= uptimeMs) {
@@ -768,7 +768,7 @@ bool parseFileTlv(const uint8_t* payload, size_t len, Incoming* out) {
             const uint32_t declared = readBe32(payload + pos);
             pos += 4;
             if (declared > len - pos) {
-                // Legacy 2-byte CONTENT length.
+                
                 pos -= 4;
                 if (len - pos < 2) {
                     return false;
@@ -793,7 +793,7 @@ bool parseFileTlv(const uint8_t* payload, size_t len, Incoming* out) {
                 copyDisplayText(out->fileName, sizeof(out->fileName), payload + pos, valueLen);
                 break;
             case 0x02:
-                break;  // fileSize: the content length is authoritative
+                break;  
             case 0x03:
                 copyDisplayText(out->mime, sizeof(out->mime), payload + pos, valueLen);
                 break;
@@ -835,9 +835,9 @@ bool verifyFileFrame(const uint8_t* data, size_t len, FileFrame* out) {
         return false;
     }
     if (!verifyPacket(packet, cached.signPub)) {
-        // Some v2 media packets fail the Ed25519 preimage although the peer
-        // announced and verified earlier. Accept the frame from that cached
-        // peer, log it, and let the JPEG bounds check decide.
+        
+        
+        
         ESP_LOGW(kTag, "file signature mismatch v=%u flags=%02x plen=%u",
                  packet.version, packet.flags, static_cast<unsigned>(packet.payloadLen));
     }
@@ -872,14 +872,14 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     if (packet.timestamp < kMinTimestampMs || packet.timestamp > kMaxTimestampMs) {
         return false;
     }
-    // Public channel only: broadcast or no recipient at all.
+    
     if (packet.recipient != nullptr &&
         std::memcmp(packet.recipient, kBroadcastId, kPeerIdSize) != 0) {
         return false;
     }
 
-    // IS_COMPRESSED payload encodes [u16 original size][raw DEFLATE]. The
-    // signature still covers the compressed wire bytes above.
+    
+    
     uint8_t* decompressed = nullptr;
     size_t decompressedLen = 0;
     if ((packet.flags & kFlagIsCompressed) != 0 &&
@@ -894,9 +894,9 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     const uint8_t* payload = decompressed != nullptr ? decompressed : packet.payload;
     const size_t payloadLen = decompressed != nullptr ? decompressedLen : packet.payloadLen;
 
-    // FRAGMENT (0x20): transport slice of a larger packet. The slice itself may
-    // be compressed (the app compresses payloads >= 100 B); public fragments
-    // are unsigned, the reassembled inner packet carries the signature.
+    
+    
+    
     if (packet.type == kTypeFragment) {
         constexpr size_t kFragmentHeader = 13;
         if (payloadLen < kFragmentHeader + 1) {
@@ -930,7 +930,7 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
 
     if (packet.type == kTypeAnnounce) {
         if (!clockSynced()) {
-            // Before the first sync there is no local wall clock to compare with.
+            
         } else {
             const uint64_t now = nowMs();
             if (packet.timestamp > now + kMaxAnnounceSkewMs ||
@@ -971,8 +971,8 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
         return true;
     }
 
-    // MESSAGE: come l'app ufficiale, solo peer con ANNOUNCE verificato e
-    // firma presente. Evita spoofing del sender ID sul canale pubblico.
+    
+    
     const CachedPeer cached = lookupPeer(packet.sender);
     if (!cached.found || packet.signature == nullptr) {
         ESP_LOGW(kTag, "packet from unknown peer (type=%02x cached=%d sig=%d)",
@@ -981,10 +981,10 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
     }
     if (!verifyPacket(packet, cached.signPub)) {
         if (packet.type == kTypeFile) {
-            // v2 media packets from current iOS builds fail our preimage check
-            // even though the frame is structurally valid. Keep the image path
-            // usable from the cached peer and log the mismatch; MESSAGE stays
-            // strictly verified.
+            
+            
+            
+            
             ESP_LOGW(kTag, "file signature mismatch v=%u flags=%02x", packet.version,
                      packet.flags);
         } else {
@@ -992,7 +992,7 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
             return false;
         }
     }
-    // Freshness: un MESSAGE firmato ma vecchio è una replay.
+    
     const uint64_t now = nowMs();
     if (packet.timestamp > now + kMaxAnnounceSkewMs ||
         packet.timestamp + kMaxAnnounceSkewMs < now) {
@@ -1015,7 +1015,7 @@ bool parseIncoming(const uint8_t* data, size_t len, Incoming* out) {
         out->isFile = true;
         if (decompressed != nullptr) {
             out->ownedPayload = decompressed;
-            freeOnExit.p = nullptr;  // ownership moves to the caller
+            freeOnExit.p = nullptr;  
         }
         return true;
     }
@@ -1037,4 +1037,4 @@ const char* peerNickname(const uint8_t peerId[8]) {
     return nickname;
 }
 
-}  // namespace orbit_bitchat
+}  

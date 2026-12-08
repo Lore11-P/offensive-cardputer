@@ -1,5 +1,5 @@
 #pragma once
-// Host stub: monotonic uptime in microseconds, defined in protocol_host.cpp.
+
 
 #include <stdint.h>
 

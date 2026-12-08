@@ -11,8 +11,8 @@ namespace ui {
 
 namespace {
 
-// Aggiorna solo cio' che puo' cambiare mentre la schermata resta aperta:
-// batteria nell'header e LED lampeggiante nel footer. Nessun redraw completo.
+
+
 void refreshStatus(const std::string& title, const std::string& parent, uint16_t& lastBattery) {
     const uint16_t batt = display::batterySignature();
     if (batt != lastBattery) {
@@ -23,7 +23,7 @@ void refreshStatus(const std::string& title, const std::string& parent, uint16_t
     display::footerTick();
 }
 
-}  // namespace
+}  
 
 void drawScreen(const std::string& title, const std::string& parent,
                 const std::vector<std::string>& lines, const std::string& hint,
@@ -35,20 +35,20 @@ void drawScreen(const std::string& title, const std::string& parent,
     const int panelY = 24;
     const int panelH = display::height() - panelY - 15;
 
-    // Pannello strumentazione: cornice, tacche e striscia d'allarme.
+    
     d.fillRect(3, panelY, display::width() - 6, panelH, display::C(display::T_bg2));
     d.drawRect(3, panelY, display::width() - 6, panelH, display::C(display::T_line));
     d.fillRect(3, panelY, display::width() - 6, 1, accent ? accent : display::C(display::T_sec));
 
-    // Tacche di scala sul bordo destro.
+    
     for (int y = panelY + 4; y < panelY + panelH - 2; y += 5) {
         d.drawFastHLine(display::width() - 8, y, 3, display::C(display::T_line2));
     }
-    // Angoli.
+    
     d.drawFastHLine(3, panelY, 6, accent ? accent : display::C(display::T_acc));
     d.drawFastVLine(3, panelY, 6, accent ? accent : display::C(display::T_acc));
 
-    // Riga di telemetria in fondo al pannello (riservata prima del testo).
+    
     const int teleY = panelY + panelH - 8;
     const int sepY = teleY - 3;
 
@@ -62,7 +62,7 @@ void drawScreen(const std::string& title, const std::string& parent,
         if (!line.empty() && s[0] == '!') {
             color = display::C(display::T_err);
             ++s;
-            // Barra d'allarme a sinistra.
+            
             d.fillRect(5, y + 1, 2, 6, display::C(display::T_err));
         } else if (!line.empty() && s[0] == '>') {
             color = display::C(display::T_acc);
@@ -172,4 +172,4 @@ void waitAnyKey(const std::string& title, const std::string& parent) {
     navigation::waitRelease();
 }
 
-}  // namespace ui
+}  

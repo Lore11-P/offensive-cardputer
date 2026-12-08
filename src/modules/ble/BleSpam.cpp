@@ -38,11 +38,11 @@ struct ScanResult {
     int rssi = 0;
 };
 
-// Array fisso: il vecchio std::vector allocava due stringhe per ogni
-// advertising ricevuto (task NimBLE), frammentando l'heap durante lo scan.
+
+
 ScanResult g_results[kScanMax];
 size_t g_resultCount = 0;
-// Serializza onResult() (task NimBLE) con il lettore (task principale).
+
 SemaphoreHandle_t g_resultsMtx = nullptr;
 
 void textFormat(int x, int y, uint16_t color, uint8_t font, const char* fmt,
@@ -74,7 +74,7 @@ void formatAddress(char out[18], const uint8_t address[6]) {
                   address[4], address[3], address[2], address[1], address[0]);
 }
 
-// Nome dall'AD raw, senza la std::string temporanea di getName().
+
 void copyDeviceName(NimBLEAdvertisedDevice* device, char* out, size_t cap) {
     out[0] = '\0';
     if (device == nullptr || cap < 2) {
@@ -186,25 +186,25 @@ void runScanner() {
         return;
     }
 
-    // static: la scansione globale conserva il puntatore ai callback tra una
-    // schermata e l'altra; un oggetto sullo stack lascerebbe un puntatore
-    // pendente appena runScanner() ritorna.
+    
+    
+    
     static ScanCallbacks callbacks;
     scan->setAdvertisedDeviceCallbacks(&callbacks, true);
     scan->setActiveScan(true);
     scan->setInterval(100);
     scan->setWindow(99);
-    // Nessun risultato trattenuto dallo stack: la lista e' gestita qui sopra.
+    
     scan->setMaxResults(0);
-    scan->stop();  // se una scansione precedente e' rimasta appesa
+    scan->stop();  
 
     constexpr int kRounds = 4;
-    // Finestre piu' lunghe: lo scan attivo ha bisogno di tempo per ricevere le
-    // SCAN_RESPONSE, che e' dove la maggior parte dei dispositivi mette il nome.
+    
+    
     constexpr uint32_t kRoundMs = 1500;
-    // Margine oltre il quale consideriamo la finestra persa e la chiudiamo noi:
-    // la variante bloccante di start() aspetta una notifica che, se il
-    // controller non completa (o risponde BLE_HS_EALREADY), non arriva mai.
+    
+    
+    
     constexpr uint32_t kGraceMs = 1500;
 
     bool aborted = false;
@@ -217,7 +217,7 @@ void runScanner() {
             xSemaphoreGive(g_resultsMtx);
         }
         drawScanProgress(round, kRounds, found, false);
-        // NimBLEScan::start() vuole i secondi, non i millisecondi.
+        
         scan->start(kRoundMs / 1000, nullptr, false);
         const uint32_t deadline = millis() + kRoundMs + kGraceMs;
         while (scan->isScanning() && millis() < deadline) {
@@ -229,7 +229,7 @@ void runScanner() {
             delay(20);
         }
         if (scan->isScanning()) {
-            scan->stop();  // finestra chiusa a forza
+            scan->stop();  
         }
         if (g_resultsMtx) {
             xSemaphoreTake(g_resultsMtx, portMAX_DELAY);
@@ -240,8 +240,8 @@ void runScanner() {
         }
     }
 
-    // Callback staccati e scanner fermo: la lista non e' piu' condivisa, si
-    // puo' ordinare in place senza copiarla.
+    
+    
     scan->stop();
     scan->setAdvertisedDeviceCallbacks(nullptr, false);
 
@@ -344,8 +344,8 @@ void runSpam(const std::string& label,
     advertising->stop();
     NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM, false);
     advertising->setAdvertisementType(BLE_GAP_CONN_MODE_NON);
-    // Il singleton e' condiviso: senza questo il tipo di PDU dipende da quale
-    // modulo e' stato eseguito prima (Chat lo imposta a false).
+    
+    
     advertising->setScanResponse(false);
 
     const uint16_t intervalMs =
@@ -366,8 +366,8 @@ void runSpam(const std::string& label,
     uint8_t lastMac[6] = {0};
     const char* currentName = payloads[0]->name;
 
-    // AD precompilati una sola volta: prima ogni pacchetto costruiva una
-    // std::string solo per passarla a addData().
+    
+    
     std::vector<NimBLEAdvertisementData> adData;
     adData.reserve(payloads.size());
     for (const BlePayload* payload : payloads) {
@@ -423,8 +423,8 @@ void runSpam(const std::string& label,
     if (packets > 0) {
         mascot::award(mascot::Event::BleSpam);
     }
-    // Il singleton e' condiviso con Chat/AirTag: va lasciato fermo e senza i
-    // payload falsi, e l'indirizzo deve tornare pubblico.
+    
+    
     advertising->reset();
     NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_PUBLIC, false);
     logger::info("BLE spam terminato: %u pacchetti", static_cast<unsigned>(packets));
@@ -486,13 +486,13 @@ std::vector<const BlePayload*> allPayloads() {
     return list;
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("BLE", "Menu principale");
     menu.addItem("Scanner BLE", "scan", [] { runScanner(); });
 #if ENABLE_MODULE_BLEEXT
-    // Il toggle in Impostazioni deve avere effetto anche qui.
+    
     if (config::moduleEnabled(config::Module::BleExt)) {
         menu.addSeparator("Strumenti");
         menu.addItem("BLE+", "ble", [] { bleext::runMenu(); });
@@ -529,6 +529,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace ble
+}  
 
-#endif  // ENABLE_MODULE_BLE
+#endif  

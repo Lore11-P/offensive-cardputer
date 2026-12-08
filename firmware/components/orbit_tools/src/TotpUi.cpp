@@ -207,7 +207,7 @@ void totpRemoveSecret() {
     ui::message("TOTP", {"Segreto rimosso."}, "TOTP");
 }
 
-}  // namespace
+}  
 
 void totpMenu() {
     MenuManager menu("TOTP", "Strumenti");
@@ -238,4 +238,4 @@ void totpMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_tools
+}  

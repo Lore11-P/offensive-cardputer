@@ -66,8 +66,8 @@ std::vector<Entry> listEntries(const std::string& path, bool* truncated) {
     }
     for (dirent* item = readdir(dir); item != nullptr; item = readdir(dir)) {
         const std::string name = item->d_name;
-        // Dot files are internal (BitchatImage writes .photo.part and renames
-        // it to a .jpg) and are removed by the SD menu: never list them.
+        
+        
         if (name.empty() || name.front() == '.') {
             continue;
         }
@@ -99,8 +99,8 @@ std::vector<Entry> listEntries(const std::string& path, bool* truncated) {
 void showFile(const std::string& path) {
     navigation::waitRelease();
     if (path.size() >= 4 && path.compare(path.size() - 4, 4, ".jpg") == 0) {
-        // 0 = wait for Select/Back: a stored photo is viewed, not flashed for
-        // 21 s. The viewer streams from the card, it needs no JPEG buffer.
+        
+        
         if (orbit_bitchat::showJpegFile(path.c_str(), 0)) {
             return;
         }
@@ -257,18 +257,18 @@ void backupSettings() {
     ui::message("Backup", {">Impostazioni salvate:", "/sd/orbit-backup/settings.txt"}, "SD");
 }
 
-}  // namespace
+}  
 
 void runSdMenu() {
-    // One open file at a time is all this screen needs: the 1-slot VFS
-    // context is 12,968 B instead of 33,648 B, which keeps the JPEGDEC
-    // allocation for a photo within reach on a tight heap.
+    
+    
+    
     if (!orbit_store::mountSd(1)) {
         ui::message("SD", {"!microSD non montata.", "Inserisci la card e riprova."}, "Home");
         return;
     }
-    // A reset during a photo write can leave /sd/photos/.photo.part: this is
-    // the only screen that can show the card, so it removes it before listing.
+    
+    
     orbit_bitchat::imageCleanupPart();
     MenuManager menu("SD", "Home");
     menu.addItem("Sfoglia", "folder", [] { browse("/sd", 0); });
@@ -279,4 +279,4 @@ void runSdMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_app
+}  

@@ -75,7 +75,7 @@ void runTools() {
     menu.run(true);
 }
 
-}  // namespace
+}  
 
 void runHome() {
     MenuManager menu("ORBIT OS");
@@ -101,4 +101,4 @@ void runHome() {
     menu.run(false);
 }
 
-}  // namespace orbit_app
+}  

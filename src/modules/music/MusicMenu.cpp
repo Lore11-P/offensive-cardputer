@@ -1,19 +1,19 @@
-// ============================================================================
-//  Lettore MP3 - riproduzione di file locali dalla microSD
-//
-//  I brani si leggono da /data/Music/<Album> (mount SD "/sd" ->
-//  SD.open("/data/Music/...")); se /data/Music non ha album si prova in
-//  sola lettura /music e /Music sulla SD. I file audio sciolti nella root
-//  compaiono nella voce "Senza album". Se la SD non e' montata si usa
-//  /data/Music su LittleFS, utile per qualche file di prova (la partizione
-//  interna e' piccola).
-//
-//  La cover opzionale di un album e' <Album>/cover.cvr: 64x64 pixel RGB565
-//  little-endian, 8192 byte esatti (4096 pixel x 2 byte).
-//
-//  Il decoder e il bus I2S sono condivisi con la Web Radio tramite
-//  utils/AudioOut: una sola istanza di Audio, mai due.
-// ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "MusicMenu.h"
 
@@ -43,9 +43,9 @@
 namespace music {
 namespace {
 
-// Cap difensivi: la SRAM e' 320 KB e la scansione avviene all'ingresso.
-// shortcut: oltre 40 album o 150 brani per album il resto non e' elencato,
-// passare a una scansione pigra/su pagina se serve una libreria piu' grande.
+
+
+
 constexpr int kMaxAlbums = 40;
 constexpr int kMaxTracks = 150;
 constexpr int kCoverSide = 64;
@@ -53,18 +53,18 @@ constexpr size_t kCoverBytes = static_cast<size_t>(kCoverSide) * kCoverSide * 2;
 constexpr const char* kFolder = "/data/Music";
 constexpr const char* kCoverName = "cover.cvr";
 
-// Radice effettivamente in uso: /data/Music oppure un fallback di sola
-// lettura sulla SD (/music, /Music) quando la cartella standard e' vuota.
+
+
 std::string g_root = kFolder;
 
 struct Track {
-    std::string name;  // "brano.mp3"; il percorso si ricava dall'album
+    std::string name;  
     bool onSd = false;
 };
 
 struct Album {
-    std::string path;  // "/data/Music/Album"
-    std::string name;  // "Album"
+    std::string path;  
+    std::string name;  
     int count = 0;
     bool onSd = false;
 };
@@ -89,7 +89,7 @@ std::string joinPath(const std::string& base, const std::string& name) {
     return base + "/" + name;
 }
 
-// Accorcia il testo alla larghezza disponibile (in pixel) con una tilde.
+
 std::string fit(const std::string& text, int maxWidth, uint8_t font = 2) {
     if (maxWidth <= 0) {
         return "";
@@ -147,8 +147,8 @@ int countTracks(const std::string& folder, bool onSd) {
     return count;
 }
 
-// Sottocartelle di `root` = album. I file audio nella root finiscono in
-// `loose` e vengono mostrati come album virtuale "Senza album".
+
+
 void scanRoot(const std::string& root, bool onSd, std::vector<Album>& albums,
               std::vector<Track>& loose) {
     const std::vector<storage::Entry> entries = storage::listEntries(root, onSd);
@@ -190,10 +190,10 @@ std::vector<Album> scanAlbums(std::vector<Track>& loose) {
     std::vector<Album> albums;
     scanRoot(kFolder, onSd, albums, loose);
 
-    // Fallback di sola lettura: se /data/Music non ha album ma la SD contiene
-    // una libreria gia' nella root, la si usa senza spostare nulla. Non
-    // scatta se ci sono brani sciolti nella root standard: restano visibili
-    // come "Senza album" (comportamento 1.21).
+    
+    
+    
+    
     if (albums.empty() && loose.empty() && onSd) {
         for (const char* candidate : {"/music", "/Music"}) {
             if (!storage::exists(candidate, true)) {
@@ -241,7 +241,7 @@ void drawVolume(int x, int y, int width) {
     }
 }
 
-// Converte un pixel RGB565 in RGB332 (3 bit R, 3 bit G, 2 bit B).
+
 uint8_t packRgb332(uint16_t px) {
     const uint8_t r5 = (px >> 11) & 0x1F;
     const uint8_t g6 = (px >> 5) & 0x3F;
@@ -250,10 +250,10 @@ uint8_t packRgb332(uint16_t px) {
                                 (b5 >> 3));
 }
 
-// Cover caricata una sola volta per album. Il file e' 64x64 RGB565 (8 KB),
-// ma in RAM si tiene a 8 bit per pixel (RGB332): 4 KB a 64x64, oppure 2 KB
-// a 32x32 se l'heap e' troppo stretto. Il colore viene riespanso a RGB565
-// al disegno.
+
+
+
+
 class Cover {
 public:
     Cover() = default;
@@ -271,8 +271,8 @@ public:
         }
         pixels_ = new (std::nothrow) uint8_t[kCoverSide * kCoverSide];
         if (pixels_ == nullptr) {
-            // Fallback 32x32 (2 KB): meglio una cover meno definita che
-            // nessuna cover quando l'heap e' frammentato.
+            
+            
             pixels_ = new (std::nothrow) uint8_t[(kCoverSide / 2) * (kCoverSide / 2)];
             if (pixels_ == nullptr) {
                 file.close();
@@ -330,8 +330,8 @@ private:
 void drawCover(const Cover& cover, int x, int y) {
     auto& d = display::g();
     if (cover.ready()) {
-        // drawPixel passa dalla conversione colore del display: pushImage
-        // riswappa i 16 bit e inverte i canali RGB della cover.
+        
+        
         const uint8_t* px = cover.pixels();
         const int side = cover.side();
         for (int row = 0; row < kCoverSide; ++row) {
@@ -353,7 +353,7 @@ void drawCover(const Cover& cover, int x, int y) {
                    display::C(display::T_line));
         return;
     }
-    // Segnaposto procedurale: cornice + nota, nessun crash senza cover.cvr.
+    
     d.fillRect(x, y, kCoverSide, kCoverSide, display::C(display::T_bg2));
     d.drawRect(x, y, kCoverSide, kCoverSide, display::C(display::T_line));
     d.drawRect(x + 2, y + 2, kCoverSide - 4, kCoverSide - 4,
@@ -369,7 +369,7 @@ void drawPlayer(const Track& track, const std::string& albumName, int index, int
     display::header("Musica", fit(albumName, 90, 0));
 
     constexpr int kCoverX = 8;
-    // y=24 invece del consigliato 20: la barra header occupa i primi 22 px.
+    
     constexpr int kCoverY = 24;
     drawCover(cover, kCoverX, kCoverY);
 
@@ -406,16 +406,16 @@ void drawPlayer(const Track& track, const std::string& albumName, int index, int
     display::push();
 }
 
-// Riproduce a partire da startIndex. Gestisce pausa, volume (con auto-repeat)
-// e cambio brano finche' l'utente non esce con ESC.
+
+
 void runPlayer(const std::vector<Track>& tracks, const std::string& albumName,
                const std::string& albumPath, bool onSd, int startIndex) {
     if (tracks.empty()) {
         return;
     }
-    powertimer::Hold hold;  // l'ascolto non deve far scattare lo spegnimento
+    powertimer::Hold hold;  
 
-    Cover cover;  // una lettura di cover.cvr per album, non per frame
+    Cover cover;  
     bool coverTried = false;
 
     int index = startIndex;
@@ -432,8 +432,8 @@ void runPlayer(const std::vector<Track>& tracks, const std::string& albumName,
             break;
         }
 
-        // La cover si carica DOPO il decoder: con 8 KB in meno l'heap non
-        // riuscirebbe ad allocare i buffer MP3 e connecttoFS fallirebbe.
+        
+        
         if (!coverTried) {
             coverTried = true;
             cover.load(albumPath, onSd);
@@ -447,7 +447,7 @@ void runPlayer(const std::vector<Track>& tracks, const std::string& albumName,
         const uint32_t startedAt = millis();
         uint32_t lastDraw = 0;
         uint32_t nextVolume = 0;
-        int action = 0;  // 0 = nessuna, 1 = successivo, -1 = precedente, 2 = esci
+        int action = 0;  
 
         for (;;) {
             const navigation::EventData ev = navigation::poll();
@@ -476,7 +476,7 @@ void runPlayer(const std::vector<Track>& tracks, const std::string& albumName,
                 break;
             }
 
-            // Auto-repeat del volume mentre ;/. restano premuti.
+            
             if (navigation::pressed(';') || navigation::pressed('.')) {
                 if (nextVolume != 0 &&
                     static_cast<int32_t>(millis() - nextVolume) >= 0) {
@@ -494,7 +494,7 @@ void runPlayer(const std::vector<Track>& tracks, const std::string& albumName,
             if (audioout::decoder().isRunning()) {
                 started = true;
             } else if (started && !paused) {
-                action = 1;  // brano finito: passa al successivo
+                action = 1;  
                 break;
             } else if (!started && !paused && millis() - startedAt > 6000) {
                 ui::message("Musica", {"!Formato non riproducibile.", path},
@@ -548,8 +548,8 @@ void openAlbum(const Album& album) {
     openTracks(album.name, album.path, album.onSd, tracks);
 }
 
-// Schermata di mount: R (o ENTER) riprova, ESC prosegue in sola lettura.
-// True se il remount e' riuscito e la libreria va riscansionata sulla SD.
+
+
 bool promptSdRetry() {
     navigation::waitRelease();
     bool failed = false;
@@ -576,15 +576,15 @@ bool promptSdRetry() {
                     return true;
                 }
                 failed = true;
-                break;  // ridisegna con l'esito del mount
+                break;  
             }
             delay(25);
         }
     }
 }
 
-// Diagnostica: stato SD, backend, radice e conteggi. Il log contiene tutti
-// gli album; a schermo entrano le prime voci (ui::drawScreen ~8 righe).
+
+
 void showDiagnostics(const std::vector<Album>& albums,
                      const std::vector<Track>& loose) {
     const bool onSd = storage::hasSD();
@@ -628,11 +628,11 @@ void showDiagnostics(const std::vector<Album>& albums,
     ui::message("Musica", lines, "Diagnostica");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
-    // La SD e' montata solo all'avvio: se manca, offre un remount esplicito
-    // (card inserita dopo il boot). ESC prosegue sulla sola LittleFS.
+    
+    
     if (!storage::hasSD() && !promptSdRetry()) {
         logger::info("Musica: SD assente, cerco in LittleFS");
     }
@@ -650,8 +650,8 @@ void runMenu() {
         return;
     }
 
-    // Un solo MenuManager per gli album: la selezione resta invariata quando
-    // si torna qui dall'elenco brani (run() conserva selected_).
+    
+    
     MenuManager menu("Musica", "Libreria");
     for (size_t i = 0; i < albums.size(); ++i) {
         menu.addItem(albumLabel(albums[i].name, albums[i].count), "folder",
@@ -669,6 +669,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace music
+}  
 
-#endif  // ENABLE_MODULE_MUSIC
+#endif  

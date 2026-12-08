@@ -36,8 +36,8 @@ struct Line {
     bool truncated = false;
 };
 
-// Legge una riga senza allocare: il buffer ha un limite fisso e le righe
-// piu' lunghe vengono scartate dal chiamante (truncated = true).
+
+
 bool readLine(File& file, Line& out) {
     out.length = 0;
     out.truncated = false;
@@ -66,12 +66,12 @@ bool readLine(File& file, Line& out) {
 
 enum class ActionType { None, Delay, DefaultDelay, Text, Key, Chord, Repeat };
 
-// Comando gia' interpretato. Il testo e' limitato dalla riga (max 256 byte).
+
 struct Action {
     ActionType type = ActionType::None;
     uint32_t arg = 0;
     std::string text;
-    uint8_t key = 0;  // carattere ASCII o hid::Special
+    uint8_t key = 0;  
     uint8_t mods[4] = {0, 0, 0, 0};
     uint8_t modCount = 0;
 
@@ -175,7 +175,7 @@ bool isMetadata(const std::string& lowerLine) {
            startsWith(lowerLine, "description:");
 }
 
-// Nomi dei tasti come in DuckyScript/Flipper. 0 = non riconosciuto.
+
 uint8_t keyCode(const std::string& upperToken) {
     if (upperToken == "ENTER" || upperToken == "RETURN") {
         return hid::kEnter;
@@ -264,7 +264,7 @@ uint8_t keyCode(const std::string& upperToken) {
     return 0;
 }
 
-// Modificatori sinistri: bastano per CTRL/ALT/SHIFT/GUI.
+
 uint8_t modifierCode(const std::string& upperToken) {
     if (upperToken == "CTRL" || upperToken == "CONTROL") {
         return hid::kLeftCtrl;
@@ -292,7 +292,7 @@ bool pollAbort(RunContext& ctx) {
     return ctx.aborted;
 }
 
-// Attesa interrompibile: un poll ogni 10 ms, cosi' Back e' pronto subito.
+
 bool waitPollable(uint32_t ms, RunContext& ctx) {
     while (ms > 0) {
         if (pollAbort(ctx)) {
@@ -305,8 +305,8 @@ bool waitPollable(uint32_t ms, RunContext& ctx) {
     return !pollAbort(ctx);
 }
 
-// Battuta di un carattere. Ritorna false se il byte non e' rappresentabile
-// con la mappa HID US (caratteri non ASCII).
+
+
 bool typeChar(unsigned char c) {
     if (c == '\n') {
         hid::tap(hid::kEnter, kKeyHoldMs);
@@ -334,7 +334,7 @@ bool typeText(const std::string& text, RunContext& ctx) {
             return false;
         }
         unsigned char c = static_cast<unsigned char>(text[i]);
-        // Sequenze pratiche: \n = INVIO, \t = TAB, \\ = barra rovesciata.
+        
         if (c == '\\' && i + 1 < text.size()) {
             const char next = text[i + 1];
             if (next == 'n' || next == 'N') {
@@ -399,20 +399,20 @@ bool executeAction(const Action& action, RunContext& ctx) {
             for (int i = static_cast<int>(action.modCount) - 1; i >= 0; --i) {
                 hid::release(action.mods[i]);
             }
-            hid::releaseAll();  // con i soli modificatori il report va forzato
+            hid::releaseAll();  
             if (ctx.defaultDelayMs > 0 && !waitPollable(ctx.defaultDelayMs, ctx)) {
                 return false;
             }
             return true;
         }
         case ActionType::Repeat:
-            // Gestito dal ciclo principale, che conosce l'ultimo comando.
+            
             return !ctx.aborted;
     }
     return true;
 }
 
-// Interpreta una riga gia' ripulita. false = riga sconosciuta (da loggare).
+
 bool parseLine(const std::string& line, Action& out) {
     out.reset();
     if (line.empty()) {
@@ -500,7 +500,7 @@ bool parseLine(const std::string& line, Action& out) {
                 continue;
             }
             if (!restIsSpaces(line, pos)) {
-                return false;  // piu' di un tasto dopo i modificatori
+                return false;  
             }
             uint8_t key = 0;
             if (token.size() == 1) {
@@ -565,7 +565,7 @@ void drawRunScreen(const std::string& name, uint32_t line, uint32_t total,
     display::push();
 }
 
-}  // namespace
+}  
 
 bool runScript(const std::string& path, const std::string& name, bool preferSd) {
     File file = storage::openRead(path, preferSd);
@@ -574,14 +574,14 @@ bool runScript(const std::string& path, const std::string& name, bool preferSd) 
         return false;
     }
 
-    // Primo passaggio: solo conteggio delle righe (stesso limite dell'esecuzione).
+    
     uint32_t total = 0;
     bool capped = false;
     Line line;
     while (total < kMaxLines && readLine(file, line)) {
         ++total;
-        // Il conteggio puo' scorrere migliaia di righe: tieni viva la UI e
-        // lascia annullare con backtick.
+        
+        
         if ((total & 0x3F) == 0) {
             navigation::update();
             if (navigation::poll().type == navigation::Event::Back) {
@@ -613,10 +613,10 @@ bool runScript(const std::string& path, const std::string& name, bool preferSd) 
         return false;
     }
 
-    powertimer::Hold hold;  // l'esecuzione non deve far scattare lo spegnimento
+    powertimer::Hold hold;  
     navigation::waitRelease();
 
-    // Attende che l'host enumeri la tastiera: i primi tasti andrebbero persi.
+    
     const uint32_t connectStart = millis();
     while (!hid::connected() && millis() - connectStart < 3000) {
         navigation::update();
@@ -655,7 +655,7 @@ bool runScript(const std::string& path, const std::string& name, bool preferSd) 
         }
 
         if (!parseLine(text, action)) {
-            // Mai il testo: la seriale della build HID e' la porta del target.
+            
             logger::warn("BadUSB: riga %u non riconosciuta",
                          static_cast<unsigned>(lineNo));
             continue;
@@ -714,6 +714,6 @@ bool runScript(const std::string& path, const std::string& name, bool preferSd) 
     return true;
 }
 
-}  // namespace badusb
+}  
 
-#endif  // ENABLE_MODULE_BADUSB
+#endif  

@@ -8,7 +8,7 @@ namespace detail {
 
 void writeLine(char level, const char* fmt, ...) {
 #if defined(ORBIT_DISABLE_LOGGER) && ORBIT_DISABLE_LOGGER
-    // Build HID: la CDC e' la porta del target, nessun log.
+    
     (void)level;
     (void)fmt;
 #else
@@ -31,12 +31,12 @@ void writeLine(char level, const char* fmt, ...) {
     }
     size_t len = 8 + static_cast<size_t>(n);
     if (len > sizeof(line) - 2) {
-        len = sizeof(line) - 2;  // riga troppo lunga: troncata, mai oltre il buffer
+        len = sizeof(line) - 2;  
     }
     line[len++] = '\n';
     Serial.write(reinterpret_cast<const uint8_t*>(line), len);
 #endif
 }
 
-}  // namespace detail
-}  // namespace logger
+}  
+}  

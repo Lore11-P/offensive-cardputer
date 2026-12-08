@@ -11,19 +11,19 @@ namespace compass {
 namespace {
 
 bool s_available = false;
-float s_bias = 0.0f;      // deg/s a riposo
-float s_heading = 0.0f;   // gradi
+float s_bias = 0.0f;      
+float s_heading = 0.0f;   
 uint32_t s_lastMs = 0;
 
-constexpr float kDeadbandDps = 1.2f;  // sotto questa velocita' si considera fermo
+constexpr float kDeadbandDps = 1.2f;  
 constexpr uint32_t kBiasMs = 400;
-constexpr float kMaxDtSec = 0.25f;  // dopo una pausa lunga non integrare il tempo fermo
+constexpr float kMaxDtSec = 0.25f;  
 
-}  // namespace
+}  
 
 bool begin() {
     if (!M5.Imu.isEnabled()) {
-        M5.Imu.begin();  // l'esito si verifica con isEnabled()
+        M5.Imu.begin();  
     }
     s_available = M5.Imu.isEnabled();
     s_heading = 0.0f;
@@ -34,7 +34,7 @@ bool begin() {
         return false;
     }
 
-    // Misura del bias con il dispositivo fermo.
+    
     float sum = 0.0f;
     int samples = 0;
     const uint32_t started = millis();
@@ -62,7 +62,7 @@ void update() {
     const uint32_t now = millis();
     float dt = static_cast<float>(now - s_lastMs) / 1000.0f;
     if (dt < 0.005f) {
-        return;  // troppo presto: evita divisioni per dt minuscoli
+        return;  
     }
     if (dt > kMaxDtSec) {
         dt = kMaxDtSec;
@@ -78,11 +78,11 @@ void update() {
     }
     float rate = gz - s_bias;
     if (std::fabs(rate) < kDeadbandDps) {
-        rate = 0.0f;  // fermo: niente accumulo di deriva
+        rate = 0.0f;  
     }
     s_heading += rate * dt;
-    // fmod invece dei due while: dopo un overflow di millis() o una pausa
-    // lunghissima il numero di giri puo' essere enorme.
+    
+    
     s_heading = std::fmod(s_heading, 360.0f);
     if (s_heading < 0.0f) {
         s_heading += 360.0f;
@@ -102,4 +102,4 @@ bool available() {
     return s_available;
 }
 
-}  // namespace compass
+}  

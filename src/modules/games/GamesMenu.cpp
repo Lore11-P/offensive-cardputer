@@ -35,9 +35,9 @@ struct GameEntry {
     void (*run)();
 };
 
-// Tabella unica: una sola lambda di ingresso invece di 17 copie.
-// I 5 titoli "caldi" (gli stessi dello Store) restano compilati anche con
-// ENABLE_MODULE_GAMES=0: partono senza Wren e senza toccare il framebuffer.
+
+
+
 constexpr GameEntry kGames[] = {
     {"2048", "2048", run2048},
     {"Breakout", "games", runBreakout},
@@ -60,17 +60,17 @@ constexpr GameEntry kGames[] = {
 #endif
 };
 constexpr size_t kGameCount = sizeof(kGames) / sizeof(kGames[0]);
-}  // namespace
+}  
 
 void enterGameDisplay() {
     if (!g_displayOverridden) {
         g_savedRotation = config::rotation();
         g_displayOverridden = true;
     }
-    // I giochi disegnano in orizzontale. A seconda del modello e del valore
-    // salvato, lo stesso indice puo' corrispondere a portrait o landscape:
-    // si prova prima la rotazione dell'utente, poi 0/1/2/3 finche' il
-    // framebuffer non e' largo (0 e' il landscape standard sul Cardputer ADV).
+    
+    
+    
+    
     const uint8_t kCandidates[5] = {g_savedRotation, 0, 1, 2, 3};
     for (uint8_t i = 0; i < 5; ++i) {
         if (i > 0 && kCandidates[i] == g_savedRotation) {
@@ -102,6 +102,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

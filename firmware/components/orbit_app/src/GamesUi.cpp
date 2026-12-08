@@ -14,8 +14,8 @@
 namespace orbit_app {
 namespace {
 
-// I .wren scaricati dal firmware 2.x stanno su SD in /games: restano
-// eseguibili anche senza reinstallarli dallo Store.
+
+
 std::vector<std::string> sdGames() {
     std::vector<std::string> names;
     if (!orbit_store::mountSd()) {
@@ -44,7 +44,7 @@ void playWren(const std::string& path, const std::string& name) {
     }
 }
 
-}  // namespace
+}  
 
 void runGames() {
     MenuManager menu("Giochi", "Home");
@@ -73,4 +73,4 @@ void runGames() {
     menu.run(true);
 }
 
-}  // namespace orbit_app
+}  

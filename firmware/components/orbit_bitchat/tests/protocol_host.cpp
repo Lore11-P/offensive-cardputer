@@ -1,12 +1,12 @@
-﻿// Host harness for BitchatProtocol.cpp: runs the real protocol code with
-// ESP-IDF, NVS and FreeRTOS stubbed out, so packet bugs show up before the
-// device is flashed.
-//
-//   protocol_host selftest          internal assertions, exit 1 on failure
-//   protocol_host build             prints a signed announce + message (hex)
-//   protocol_host feed <hex>        ACCEPT/REJECT one packet via parseIncoming
-//
-// Printed keys let verify_packet.py authenticate what the firmware produced:
+﻿
+
+
+
+
+
+
+
+
 
 #include <cstdio>
 #include <cstring>
@@ -26,12 +26,12 @@ extern "C" {
 #include "stubs/nvs.h"
 #include "stubs/nvs_flash.h"
 
-// ---------------------------------------------------------------- stubs
+
 namespace {
 uint8_t g_rng = 0x42;
-int64_t g_uptimeUs = 5'000'000;  // 5 s after boot, no RTC
+int64_t g_uptimeUs = 5'000'000;  
 int g_failures = 0;
-}  // namespace
+}  
 
 extern "C" void esp_fill_random(void* buf, size_t len) {
     uint8_t* p = static_cast<uint8_t*>(buf);
@@ -64,7 +64,7 @@ extern "C" esp_err_t nvs_get_str(nvs_handle_t, const char*, char*, size_t*) {
 extern "C" esp_err_t nvs_set_str(nvs_handle_t, const char*, const char*) { return ESP_OK; }
 extern "C" esp_err_t nvs_commit(nvs_handle_t) { return ESP_OK; }
 
-// ---- SHA-256 (only the peerID derivation needs it) -----------------------
+
 namespace {
 const uint32_t kK[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -104,11 +104,11 @@ void sha256Block(uint32_t h[8], const uint8_t block[64]) {
     h[0] += a; h[1] += b; h[2] += c; h[3] += d;
     h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
 }
-}  // namespace
+}  
 
 extern "C" int mbedtls_sha256(const unsigned char* input, size_t ilen, unsigned char output[32],
                               int is224) {
-    if (is224) return -1;  // BitChat only uses SHA-256
+    if (is224) return -1;  
     uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     size_t i = 0;
@@ -133,7 +133,7 @@ extern "C" int mbedtls_sha256(const unsigned char* input, size_t ilen, unsigned 
     return 0;
 }
 
-// ---------------------------------------------------------------- helpers
+
 namespace {
 
 using namespace orbit_bitchat;
@@ -191,7 +191,7 @@ Identity makeIdentity(const char* nickname) {
     return id;
 }
 
-// Mirrors the official signing-preimage padding rule (TTL=0, no signature).
+
 size_t signingPreimageSize(size_t n) {
     const size_t total = n + 16;
     size_t block = n;
@@ -214,7 +214,7 @@ void appendHeader(std::vector<uint8_t>& out, uint8_t type, uint8_t ttl, uint64_t
     out.push_back(static_cast<uint8_t>(payloadLen));
 }
 
-// Builds a signed MESSAGE whose payload is [u16 original size][raw DEFLATE].
+
 std::vector<uint8_t> makeCompressedMessage(const Identity& id, size_t originalLen,
                                            const std::vector<uint8_t>& deflate) {
     std::vector<uint8_t> payload;
@@ -250,11 +250,11 @@ std::vector<uint8_t> makeCompressedMessage(const Identity& id, size_t originalLe
     return packet;
 }
 
-}  // namespace
+}  
 
-// ---------------------------------------------------------------- commands
+
 static int cmdSelftest() {
-    // The SHA-256 stub is a dependency of peerID, so prove it first.
+    
     uint8_t digest[32];
     mbedtls_sha256(reinterpret_cast<const uint8_t*>("abc"), 3, digest, 0);
     check(toHex(digest, 32) ==
@@ -303,8 +303,8 @@ static int cmdSelftest() {
     check(!buildMessage(id, "", message, sizeof(message), &messageLen),
           "empty message is refused");
 
-    // Compressed input: [u16 original size][raw DEFLATE]. This stored block is
-    // a valid RFC 1951 stream and needs no zlib on the host.
+    
+    
     const std::string compressedText = "hello compressed mesh";
     std::vector<uint8_t> deflate = {0x01, 0x15, 0x00, 0xea, 0xff};
     deflate.insert(deflate.end(), compressedText.begin(), compressedText.end());
@@ -316,12 +316,12 @@ static int cmdSelftest() {
     check(msg.hasText && msg.text == compressedText, "compressed message text inflated");
 
     std::vector<uint8_t> badCompressed = compressed;
-    badCompressed[30] = 0x01;  // original-size high byte no longer matches
+    badCompressed[30] = 0x01;  
     check(!parseIncoming(badCompressed.data(), badCompressed.size(), &msg),
           "compressed message with wrong original size is rejected");
 
-    // FRAGMENT (0x20): unsigned transport slice. The reassembled inner packet
-    // is what carries the signature; the slice header must round-trip.
+    
+    
     {
         const uint8_t fragPayload = 13 + 5;
         std::vector<uint8_t> frag(14 + 8 + fragPayload, 0);
@@ -354,7 +354,7 @@ static int cmdSelftest() {
         check(std::memcmp(fragIn.fragmentData, "hello", 5) == 0, "fragment data");
     }
 
-    // Corrupted signature: flip a signature byte (last 64 bytes, no padding).
+    
     std::vector<uint8_t> tampered(announce, announce + announceLen);
     const size_t sigOffset = 14 + 8 + ((announce[11] & 0x01) ? 8 : 0) +
                              ((announce[12] << 8) | announce[13]);
@@ -362,9 +362,9 @@ static int cmdSelftest() {
     check(!parseIncoming(tampered.data(), tampered.size(), &in),
           "tampered announce signature is rejected");
 
-    // Wrong peerID inside an otherwise well-formed announce.
+    
     std::vector<uint8_t> spoofed(announce, announce + announceLen);
-    spoofed[14] ^= 0xff;  // first sender byte
+    spoofed[14] ^= 0xff;  
     check(!parseIncoming(spoofed.data(), spoofed.size(), &in),
           "announce with a spoofed peerID is rejected");
 
@@ -378,7 +378,7 @@ static int cmdSelftest() {
           "v2 packet is rejected");
 
     std::vector<uint8_t> badType(announce, announce + announceLen);
-    badType[1] = 0x10;  // NOISE_HANDSHAKE
+    badType[1] = 0x10;  
     check(!parseIncoming(badType.data(), badType.size(), &in),
           "unsupported type is rejected");
 

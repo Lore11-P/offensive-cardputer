@@ -2,8 +2,8 @@
 
 namespace gridmath {
 
-// Prossima voce selezionabile della griglia, con wrap di pagina e clamp
-// sull'ultima pagina parziale. Pura, cosi' la si prova sull'host.
+
+
 template <typename IsEnabled>
 int move(int selected, int count, int cols, int rows, int dx, int dy, IsEnabled enabled) {
     if (count <= 0 || cols <= 0 || rows <= 0) {
@@ -54,4 +54,4 @@ int move(int selected, int count, int cols, int rows, int dx, int dy, IsEnabled 
     return selected;
 }
 
-}  // namespace gridmath
+}  

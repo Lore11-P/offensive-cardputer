@@ -58,7 +58,7 @@ std::string shortened(const std::string& text, size_t maxLen) {
     return text.substr(0, maxLen - 1) + "~";
 }
 
-// Riempie uno scratch riusato: nei cicli di disegno evita una malloc per riga.
+
 const std::string& shortenInto(std::string& scratch, const std::string& text,
                                size_t maxLen) {
     if (text.size() <= maxLen) {
@@ -80,8 +80,8 @@ const std::string& shortenInto(std::string& scratch, const char* text,
     return scratch;
 }
 
-// Testo formattato senza allocazioni ripetute: lo std::string e' statico e
-// conserva la capacita' tra una chiamata e l'altra.
+
+
 void textFormat(int x, int y, uint16_t color, uint8_t font, const char* fmt,
                 ...) {
     char buffer[96];
@@ -106,12 +106,12 @@ void textCenteredFormat(int y, uint16_t color, uint8_t font, const char* fmt,
     display::textCentered(y, text, color, font);
 }
 
-// Pool riusato dalle schermate di scansione: conserva la capacita' tra una
-// apertura e l'altra invece di riallocare a ogni voice del menu.
+
+
 std::vector<Network> g_networks;
 
-// Spegne sempre il promiscuo nello stesso ordine, cosi' nessun percorso di
-// uscita lascia la radio accesa o il callback appeso.
+
+
 void stopPromiscuous() {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
@@ -145,7 +145,7 @@ bool collectNetworks(std::vector<Network>& networks) {
             orbit::sky(0, 0, display::width(), display::height(), 0x5CA4);
             display::header("Radar WiFi", "WiFi");
 
-            // Radar: raggio rotante e blips che si accendono al passaggio.
+            
             static const int16_t blips[] = {-18, -22, 24, -12, -6, 26, 30, 14, -28, 8, 12, -30,
                                             20, 30, -14, -6};
             const int cx = 84;
@@ -346,8 +346,8 @@ void runScanner() {
 }
 
 void runApInfo() {
-    // Funzione di rete: se la credenziale salvata esiste, riconnetti qui invece
-    // di rimandare l'utente a Impostazioni > Rete WiFi.
+    
+    
     if (!wifisetup::ensureConnected(true, "WiFi")) {
         ui::message("AP info", {"WiFi non connesso.", "Configura la rete da",
                                 "Impostazioni > Rete WiFi."},
@@ -625,7 +625,7 @@ struct SnifferSlot {
     uint8_t data[kSnifferMax];
 };
 
-// Anello su heap: 12,8 KB occupati solo mentre lo sniffer e' aperto.
+
 SnifferSlot* g_sniffSlots = nullptr;
 volatile int g_sniffHead = 0;
 volatile int g_sniffTail = 0;
@@ -642,8 +642,8 @@ void IRAM_ATTR snifferCb(void* buf, wifi_promiscuous_pkt_type_t) {
     if (length < 10 || g_sniffSlots == nullptr) {
         return;
     }
-    // sig_len comprende l'FCS (4 byte): il linktype 105 del PCAP non lo prevede,
-    // e lasciarlo dentro produce frame malformati in Wireshark.
+    
+    
     length = static_cast<uint16_t>(length - 4);
     portENTER_CRITICAL_ISR(&g_sniffMux);
     const int next = (g_sniffHead + 1) % kSnifferSlots;
@@ -696,9 +696,9 @@ void runSniffer() {
 
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
-    // Azzera l'anello PRIMA di registrare il callback e accendere il promiscuo:
-    // un frame in arrivo fra le due operazioni userebbe indici del giro
-    // precedente su uno stato gia' ripulito.
+    
+    
+    
     portENTER_CRITICAL(&g_sniffMux);
     g_sniffHead = 0;
     g_sniffTail = 0;
@@ -717,16 +717,16 @@ void runSniffer() {
     }
     esp_wifi_set_promiscuous_filter(nullptr);
 
-    // Estrazione live: gli EAPOL vengono copiati dal ring e analizzati qui sul
-    // task principale, mai nel callback ISR. Collettore statico: l'unico buffer
-    // interno (~3 KB) viene allocato una volta e riusato a ogni sessione,
-    // invece di malloc/free a ogni apertura dello sniffer.
+    
+    
+    
+    
     static pcaptools::LiveCollector live;
     live.reset();
 
     storage::mkdir("/captures", true);
-    // Nome univoco: FILE_WRITE tronca, quindi un nome fisso cancellerebbe la
-    // cattura precedente a ogni sessione.
+    
+    
     const uint32_t captureId = esp_random();
     char capturePath[48];
     char hcPath[48];
@@ -767,12 +767,12 @@ void runSniffer() {
             break;
         }
 
-        // Drenaggio limitato: con la scheda SD lenta o un canale trafficato il
-        // produttore riempie l'anello piu' in fretta di quanto lo si svuoti, e
-        // senza un limite il ciclo esterno (tasti, cambio canale, disegno) non
-        // verrebbe mai raggiunto.
+        
+        
+        
+        
         for (int drain = 0; drain < kSnifferSlots; ++drain) {
-            static SnifferSlot slot;  // 1,6 KB in BSS, non sullo stack del loop
+            static SnifferSlot slot;  
             bool have = false;
             portENTER_CRITICAL(&g_sniffMux);
             if (g_sniffTail != g_sniffHead) {
@@ -785,8 +785,8 @@ void runSniffer() {
             if (!have) {
                 break;
             }
-            // Analisi leggera sul task principale: copia solo i frame utili
-            // (EAPOL, beacon/probe response) nella lista in RAM.
+            
+            
             live.feed(slot.data, slot.length);
             PcapPacketHeader header = {};
             const uint32_t now = millis();
@@ -806,12 +806,12 @@ void runSniffer() {
         }
 
         if (writeError) {
-            // Senza SD non ha senso continuare a catturare: chiudi il file e
-            // avvisa, invece di girare a vuoto perdendo frame.
+            
+            
             break;
         }
-        // Flush periodico: un'interruzione di corrente perde al massimo ~1 s
-        // di cattura invece dell'intera sessione.
+        
+        
         if (sinceFlush >= 64 || (millis() - lastFlush) >= 1000) {
             file.flush();
             sinceFlush = 0;
@@ -851,9 +851,9 @@ void runSniffer() {
     logger::info("Sniffer terminato: %u frame in %s",
                  static_cast<unsigned>(written), capturePath);
 
-    // Scrittura finale dell'hashcat 22000 con quanto raccolto in RAM.
-    // Il file viene creato anche se non ci sono hash (in tal caso e' vuoto),
-    // cosi' ogni sessione ha il suo output accanto al PCAP.
+    
+    
+    
     pcaptools::HcStats hcStats;
     if (live.writeFile(hcPath, true, &hcStats)) {
         logger::info("Sniffer: hc22000 %u PMKID, %u handshake, %u senza SSID in %s",
@@ -1139,8 +1139,8 @@ void runTcpConsole(const std::string& title, uint16_t defaultPort) {
     uint32_t lastDraw = 0;
 
     navigation::waitRelease();
-    // In console i caratteri si leggono diretti da keysState(): navigation::poll()
-    // trasforma ; . , / in frecce e quei caratteri non arriverebbero mai.
+    
+    
     std::vector<char> lastWord = M5Cardputer.Keyboard.keysState().word;
     while (true) {
         navigation::update();
@@ -1202,7 +1202,7 @@ void runTcpConsole(const std::string& title, uint16_t defaultPort) {
     }
 
     client.stop();
-    navigation::waitRelease();  // scarta i caratteri rimasti nella coda di poll()
+    navigation::waitRelease();  
 }
 
 void runTcpListener() {
@@ -1276,7 +1276,7 @@ void runTcpListener() {
                           client && client.connected() ? "Client connesso"
                                                        : "In ascolto...",
                           display::kText, 0);
-            // Ring di 5 righe riusate: nessun vector ricreato a ogni frame.
+            
             lineTotal = 0;
             currentLine.clear();
             for (char c : buffer) {
@@ -1933,8 +1933,8 @@ void runNetCut() {
     netcutRestoreAll();
 }
 
-// Whitelist condivisa: gli attacchi del menu WiFi la usano come WiFi Lab.
-// Fail-closed: senza file valido non parte alcuna trasmissione.
+
+
 bool whitelistReadyOrBlock(const char* parent) {
     netguard::reload();
     if (netguard::ready()) {
@@ -1958,7 +1958,7 @@ bool networkProtected(const Network& network) {
                                  ssidLength(network.ssid));
 }
 
-// Gate comune per Evil Twin/Evil Portal: niente avvio se la rete e' protetta.
+
 bool blockIfWhitelisted(const Network& network, const char* title) {
     if (!whitelistReadyOrBlock("WiFi")) {
         return true;
@@ -2053,7 +2053,7 @@ void runDeauth() {
                 failRun = 0;
             } else {
                 ++txFail;
-                // Blocco prolungato: il driver rifiuta tutto (canale/regione).
+                
                 if (++failRun >= 10 && !blockedWarned) {
                     blockedWarned = true;
                     ui::message("Deauth",
@@ -2072,14 +2072,14 @@ void runDeauth() {
     }
 
     stopPromiscuous();
-    // Punti mascotte solo se almeno un frame e' partito.
+    
     if (packets > 0) {
         mascot::award(mascot::Event::WifiDeauth);
     }
     logger::info("Deauth terminato: %u frame", static_cast<unsigned>(packets));
 }
 
-// Adattato da Bruce (AGPL-3.0), src/modules/wifi/wifi_atks.cpp.
+
 constexpr size_t kBeaconLen = 109;
 const uint8_t kBeaconTemplate[kBeaconLen] = {
     0x80, 0x00, 0x00, 0x00,
@@ -2241,7 +2241,7 @@ void runBeaconSpam() {
     }
 
     stopPromiscuous();
-    // Punti mascotte solo se almeno un beacon e' partito.
+    
     if (packets > 0) {
         mascot::award(mascot::Event::WifiBeacon);
     }
@@ -2393,7 +2393,7 @@ void runDeauthFlood() {
     }
 
     stopPromiscuous();
-    // Punti mascotte solo se almeno un frame e' partito.
+    
     if (packets > 0) {
         mascot::award(mascot::Event::WifiDeauthFlood);
     }
@@ -2408,12 +2408,12 @@ struct CapturedCredential {
 };
 
 std::vector<CapturedCredential> g_credentials;
-// g_credentials e' scritto dal task del server web e letto dal task della UI:
-// senza un lock un push_back in corsa con clear() corrompe l'heap.
+
+
 SemaphoreHandle_t g_credMtx = nullptr;
 
-// Il server HTTP resta allocato per tutta la vita del firmware: end() non
-// attende i callback in volo e distruggerlo sarebbe un use-after-free.
+
+
 AsyncWebServer* g_portalServer = nullptr;
 bool g_portalMode = false;
 char g_portalRedirect[32] = {0};
@@ -2486,7 +2486,7 @@ bool ensurePortalServer() {
             request->redirect(g_portalRedirect);
             return;
         }
-        // Limite esplicito: un AP aperto non deve accumulare form enormi.
+        
         if (request->contentLength() > 1024) {
             request->send(413, "text/plain", "Richiesta troppo grande");
             return;
@@ -2564,8 +2564,8 @@ void runFakeAccessPoint(const Network& target, bool portal) {
     const IPAddress ip = WiFi.softAPIP();
     DNSServer dns;
 
-    // Mutex creato prima di server.begin(): i callback HTTP non devono
-    // correre con la creazione lazy del lock.
+    
+    
     credLock();
     credUnlock();
     if (g_credMtx == nullptr || !ensurePortalServer()) {
@@ -2608,13 +2608,13 @@ void runFakeAccessPoint(const Network& target, bool portal) {
         delay(5);
     }
 
-    // Punti solo a sessione reale: evita di farmare aprendo e chiudendo l'AP.
+    
     if (millis() - start >= 10000) {
         mascot::award(mascot::Event::EvilTwin);
     }
     server.end();
-    // Da qui i POST vengono solo rediretti; i callback gia' entrati hanno 250
-    // ms per finire, poi si svuota la RAM. Il server non viene distrutto.
+    
+    
     g_portalMode = false;
     const uint32_t graceStart = millis();
     while (millis() - graceStart < 250) {
@@ -2698,9 +2698,9 @@ void runAttacksMenu() {
     menu.setHint("ESC=indietro  ;.=nav  ENTER=apri");
     menu.run(true);
 }
-#endif  // ENABLE_OFFENSIVE
+#endif  
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("WiFi", "Menu principale");
@@ -2723,6 +2723,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace wifi
+}  
 
-#endif  // ENABLE_MODULE_WIFI
+#endif  

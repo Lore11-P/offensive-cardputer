@@ -4,14 +4,14 @@
 #include <cstdint>
 #include <string>
 
-// Protocollo USB file transfer e helper puri (testabili su host).
+
 namespace usb {
 
 constexpr size_t kMaxPathBytes = 160;
 constexpr uint32_t kMaxFileBytes = 64u * 1024u * 1024u;
 constexpr size_t kChunkBytes = 8192;
 
-// CRC-32 (polinomio riflesso 0xEDB88320), compatibile con zlib.crc32.
+
 inline uint32_t crc32(const uint8_t* data, size_t len, uint32_t seed = 0) {
     uint32_t crc = ~seed;
     for (size_t i = 0; i < len; ++i) {
@@ -23,9 +23,9 @@ inline uint32_t crc32(const uint8_t* data, size_t len, uint32_t seed = 0) {
     return ~crc;
 }
 
-// Normalizza un path relativo alla microSD: '/' come separatore, niente
-// leading slash, niente segmenti vuoti, "." o "..", niente ':' o control
-// character. Esempio: "/ir/tv/sony.ir" -> "ir/tv/sony.ir".
+
+
+
 inline bool sanitizePath(const std::string& in, std::string& out) {
     out.clear();
     if (in.empty() || in.size() > kMaxPathBytes) {
@@ -66,4 +66,4 @@ inline bool sanitizePath(const std::string& in, std::string& out) {
     return !out.empty() && out.size() <= kMaxPathBytes;
 }
 
-}  // namespace usb
+}  

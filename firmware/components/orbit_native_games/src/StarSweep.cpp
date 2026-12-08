@@ -15,7 +15,7 @@
 namespace games {
 namespace {
 
-// Campo di gioco in landscape 240x135: HUD in alto, formazione al centro.
+
 constexpr int kFieldX = 4;
 constexpr int kFieldY = 16;
 constexpr int kFieldW = 232;
@@ -69,8 +69,8 @@ uint16_t enemyColor(int row) {
     }
 }
 
-// Un solo tono ogni 80 ms: evita di accodare suoni quando la formazione
-// incassa piu' colpi nello stesso frame.
+
+
 void beep(uint32_t freq, uint32_t ms, uint32_t& last, uint32_t now) {
     if (now - last < 80) {
         return;
@@ -91,20 +91,20 @@ void drawOverlay(int score, uint32_t best) {
                           display::kText, 0);
     display::textCentered(y + 35, "RECORD " + std::to_string(best),
                           display::kTextDim, 0);
-    // Costruita una sola volta: l'overlay viene ridisegnato piu' volte.
+    
     constexpr const char* hint = "INVIO = riprova   ESC = esci";
     display::textCentered(y + 50, hint, display::kTextDim, 0);
 }
 
-}  // namespace
+}  
 
 void runStarSweep() {
     uint32_t best = scores::best("starsweep");
     navigation::waitRelease();
 
     for (;;) {
-        // Stato di una partita. Solo array a dimensione fissa: il loop non
-        // alloca memoria.
+        
+        
         bool alive[kRows][kCols];
         for (auto& row : alive) {
             for (bool& enemy : row) {
@@ -146,7 +146,7 @@ void runStarSweep() {
             const navigation::EventData ev = navigation::poll();
             now = millis();
 
-            // Unico modo per uscire dal gioco.
+            
             if (ev.type == navigation::Event::Back) {
                 if (!gameOver && score > 0) {
                     scores::submit("starsweep",
@@ -184,7 +184,7 @@ void runStarSweep() {
                     }
                 }
 
-                // Sparo del giocatore, con cooldown e slot libero.
+                
                 if ((ev.type == navigation::Event::Select ||
                      navigation::enterPressed()) &&
                     now - lastShot >= kShotCooldown) {
@@ -200,7 +200,7 @@ void runStarSweep() {
                     }
                 }
 
-                // Avanzamento a scatti: al bordo inversione e discesa.
+                
                 if (now >= nextStep) {
                     nextStep = now + static_cast<uint32_t>(
                                           std::max(85, 210 - (wave - 1) * 20));
@@ -221,7 +221,7 @@ void runStarSweep() {
                     }
 
                     if (!any) {
-                        // Ondata completata: nuova formazione, piu' veloce.
+                        
                         ++wave;
                         formX = kFormX0;
                         formY = kFormY0;
@@ -249,8 +249,8 @@ void runStarSweep() {
                         } else {
                             formX += dir * kStepX;
                         }
-                        // Se la formazione raggiunge la zona del giocatore,
-                        // la partita finisce subito.
+                        
+                        
                         if (formY + maxRow * kCellH + kEnemyH >=
                             kPlayerY - 6) {
                             gameOver = true;
@@ -263,7 +263,7 @@ void runStarSweep() {
                 }
 
                 if (!gameOver) {
-                    // Proiettili del giocatore contro i nemici (1 HP).
+                    
                     for (Bullet& shot : playerShots) {
                         if (!shot.alive) {
                             continue;
@@ -293,8 +293,8 @@ void runStarSweep() {
                         }
                     }
 
-                    // Fuoco nemico: parte solo dalla riga piu' bassa di una
-                    // colonna viva, con frequenza crescente per ondata.
+                    
+                    
                     if (now >= nextEnemyShot) {
                         const int base =
                             std::max(550, 1700 - (wave - 1) * 170);
@@ -333,7 +333,7 @@ void runStarSweep() {
                         }
                     }
 
-                    // Proiettili nemici: lenti, verso il basso.
+                    
                     for (Bullet& shot : enemyShots) {
                         if (!shot.alive) {
                             continue;
@@ -351,8 +351,8 @@ void runStarSweep() {
                             shot.y < kPlayerY + kPlayerH &&
                             shot.y + 5 > kPlayerY) {
                             shot.alive = false;
-                            // Colpo subito: si azzera il fuoco nemico e si
-                            // resta invulnerabili per 1,5 s.
+                            
+                            
                             for (Bullet& other : enemyShots) {
                                 other.alive = false;
                             }
@@ -374,7 +374,7 @@ void runStarSweep() {
                 }
             }
 
-            // Disegno a ~60 fps, indipendente dalla logica.
+            
             if (now - renderedAt >= 16) {
                 display::clear(display::kBackground);
 
@@ -412,7 +412,7 @@ void runStarSweep() {
                     }
                 }
 
-                // Lampeggio durante l'invulnerabilita'.
+                
                 if (now >= invulnUntil || (now / 120) % 2 == 0) {
                     const int px = static_cast<int>(playerX);
                     display::g().fillRect(px + 6, kPlayerY, 4, 2,
@@ -457,6 +457,6 @@ void runStarSweep() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

@@ -1,13 +1,13 @@
-// ============================================================================
-//  Minecraft 3D - sandbox a blocchi in prima persona
-//
-//  Il mondo e' una heightmap 64x64: ogni colonna ha un'altezza e un tipo di
-//  blocco. La scena si disegna con un raycast per colonna (voxel space) sopra
-//  un framebuffer 16 bpp, quindi niente geometria 3D vera: solo span verticali
-//  con shading per pendenza, distanza e pattern a scacchiera dei blocchi.
-//
-//  Comandi volutamente minimi: movimento, sguardo e piazzamento dei blocchi.
-// ============================================================================
+
+
+
+
+
+
+
+
+
+
 
 #include "Minecraft.h"
 
@@ -60,7 +60,7 @@ constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
     return static_cast<uint16_t>(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
 }
 
-// Palette "natura": colori pieni, niente dithering.
+
 const uint16_t kGrassColor = rgb(108, 172, 74);
 const uint16_t kDirtColor = rgb(134, 96, 67);
 const uint16_t kStoneColor = rgb(132, 134, 140);
@@ -71,7 +71,7 @@ const uint16_t kSkyTop = rgb(42, 88, 148);
 const uint16_t kSkyHorizon = rgb(178, 206, 228);
 const uint16_t kFogColor = kSkyHorizon;
 
-// Mondo su heap: 8 KB in .bss solo mentre la partita e' aperta.
+
 uint8_t (*g_height)[kWorldW] = nullptr;
 uint8_t (*g_block)[kWorldW] = nullptr;
 
@@ -129,7 +129,7 @@ const char* blockName(uint8_t type) {
     }
 }
 
-// --- colore: scala, mix e conversione ---------------------------------------
+
 
 uint16_t shade(uint16_t color, float factor) {
     int r = (color >> 11) & 0x1F;
@@ -155,7 +155,7 @@ uint16_t mix(uint16_t a, uint16_t b, float t) {
     return static_cast<uint16_t>((r << 11) | (g << 5) | bl);
 }
 
-// --- rumore per la generazione del terreno ----------------------------------
+
 
 uint32_t hash2(int x, int z, uint32_t seed) {
     uint32_t h = seed + static_cast<uint32_t>(x) * 374761393u +
@@ -208,7 +208,7 @@ void generateWorld(uint32_t seed) {
             const float ridge =
                 1.0f - fabsf(valueNoise(x * 0.028f, z * 0.028f, seed ^ 0x51EDu) * 2.0f - 1.0f);
 
-            // Isola: collina centrale che digrada verso una spiaggia piatta.
+            
             const float dx = (x - cx) / cx;
             const float dz = (z - cz) / cz;
             const float d = sqrtf(dx * dx + dz * dz);
@@ -226,7 +226,7 @@ void generateWorld(uint32_t seed) {
         }
     }
 
-    // Massi sparsi: una colonna di pietra che sporge dall'erba.
+    
     for (int i = 0; i < 48; ++i) {
         const int x = 3 + static_cast<int>(rnd() % (kWorldW - 6));
         const int z = 3 + static_cast<int>(rnd() % (kWorldD - 6));
@@ -246,7 +246,7 @@ int heightCell(int x, int z) {
     return g_height[z][x];
 }
 
-// Altezza interpolata: serve solo al movimento fluido del giocatore.
+
 float heightAt(float x, float z) {
     const int x0 = static_cast<int>(floorf(x));
     const int z0 = static_cast<int>(floorf(z));
@@ -261,7 +261,7 @@ float heightAt(float x, float z) {
     return a + (b - a) * fz;
 }
 
-// --- giocatore --------------------------------------------------------------
+
 
 void startRun(uint32_t seed) {
     generateWorld(seed);
@@ -325,7 +325,7 @@ void updatePlayer(float dt) {
         const float nz = g_player.z + (dirZ * forward + dirX * strafe) * kMoveSpeed * dt;
         const float limit = 1.6f;
         if (nx > limit && nx < kWorldW - limit && nz > limit && nz < kWorldD - limit) {
-            // Si sale al massimo di un blocco per volta: niente scalate.
+            
             const float ground = heightAt(g_player.x, g_player.z);
             const float next = heightAt(nx, nz);
             if (next - ground <= 1.05f) {
@@ -339,7 +339,7 @@ void updatePlayer(float dt) {
     g_player.eyeZ += (targetEye - g_player.eyeZ) * std::min(1.0f, dt * 12.0f);
 }
 
-// --- puntamento e piazzamento ----------------------------------------------
+
 
 void updateTarget() {
     g_targetValid = false;
@@ -362,7 +362,7 @@ void updateTarget() {
         }
         if (ix == static_cast<int>(floorf(g_player.x)) &&
             iz == static_cast<int>(floorf(g_player.z))) {
-            return;  // niente blocchi sotto i piedi
+            return;  
         }
         g_targetX = ix;
         g_targetZ = iz;
@@ -385,7 +385,7 @@ void placeBlock() {
     beep(520.0f, 14);
 }
 
-// --- rendering --------------------------------------------------------------
+
 
 void drawSky(int horizon) {
     auto& d = display::g();
@@ -444,7 +444,7 @@ void drawTerrain(int horizon) {
     const float planeX = -dirZ * kHalfFovTan;
     const float planeZ = dirX * kHalfFovTan;
 
-    // Luce del sole fissa, normalizzata a mano.
+    
     constexpr float kSunX = -0.42f;
     constexpr float kSunY = 0.83f;
     constexpr float kSunZ = -0.36f;
@@ -472,7 +472,7 @@ void drawTerrain(int horizon) {
                 const int y0 = std::max(y, kViewTop);
                 const int y1 = std::min(ybuf, kViewBottom);
                 if (y1 > y0) {
-                    // Normale dal gradiente della heightmap.
+                    
                     const float nx = static_cast<float>(heightCell(cx - 1, cz) -
                                                         heightCell(cx + 1, cz));
                     const float nz = static_cast<float>(heightCell(cx, cz - 1) -
@@ -481,9 +481,9 @@ void drawTerrain(int horizon) {
                     const float dot = (nx * kSunX + 2.0f * kSunY + nz * kSunZ) * invLen;
                     float light = 0.60f + 0.40f * std::max(0.0f, dot);
                     if (((cx + cz) & 1) != 0) {
-                        light *= 0.93f;  // scacchiera dei blocchi
+                        light *= 0.93f;  
                     }
-                    // Grana per cella: rompe le superfici troppo piatte.
+                    
                     light *= 0.95f +
                              static_cast<float>(hash2(cx, cz, 0x77u) % 9u) / 9.0f * 0.08f;
                     const float fog = 1.0f / (1.0f + t * 0.055f);
@@ -562,7 +562,7 @@ void drawTargetMarker(int horizon) {
     if (sx < 2 || sx > display::width() - 2 || sy < kViewTop || sy > kViewBottom - 2) {
         return;
     }
-    // Parentesi sul blocco puntato.
+    
     const uint16_t color = display::kAccent;
     d.fillRect(sx - 4, sy - 4, 3, 1, color);
     d.fillRect(sx - 4, sy - 4, 1, 3, color);
@@ -607,7 +607,7 @@ void drawScene() {
     drawHud();
 }
 
-// --- schermate --------------------------------------------------------------
+
 
 void drawIntro() {
     auto& d = display::g();
@@ -647,7 +647,7 @@ void drawIntro() {
     display::push();
 }
 
-}  // namespace
+}  
 
 void runMinecraft() {
     navigation::waitRelease();
@@ -720,6 +720,6 @@ void runMinecraft() {
     g_block = nullptr;
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

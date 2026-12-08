@@ -1,5 +1,5 @@
-// Mascotte "Zorbo": i punti arrivano solo dopo il legalWarning e sono fissi
-// per azione completata (mai per pacchetto). Qui vivono stato NVS e loop UI.
+
+
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -16,22 +16,22 @@ namespace {
 
 constexpr const char* kNamespace = "orbit-mascot";
 
-// Stato di sessione (il timestamp dell'ultimo award non viene persistito:
-// il fumetto evento vale solo nella sessione corrente).
+
+
 bool s_loaded = false;
 uint32_t s_score = 0;
-uint8_t s_affection = 30;  // primo avvio / NVS vuota: Zorbo e' gia' curioso
+uint8_t s_affection = 30;  
 Event s_lastEvent = Event::Count;
 uint16_t s_lastPoints = 0;
 bool s_hasAward = false;
 uint32_t s_lastAwardMs = 0;
-uint32_t s_lastPetMs = 0;  // 0 = mai coccolata in questa sessione
+uint32_t s_lastPetMs = 0;  
 
 void load() {
     if (s_loaded) {
         return;
     }
-    s_loaded = true;  // se NVS non risponde non ritentiamo a ogni uso
+    s_loaded = true;  
 
     Preferences prefs;
     if (!prefs.begin(kNamespace, true)) {
@@ -57,7 +57,7 @@ void save() {
     prefs.end();
 }
 
-// Battute evento: solo string literals, nessuna allocazione.
+
 const char* eventSpeech(Event event) {
     switch (event) {
         case Event::WifiDeauth:
@@ -89,7 +89,7 @@ const char* const kIdle[] = {
 };
 constexpr uint8_t kIdleCount = sizeof(kIdle) / sizeof(kIdle[0]);
 
-}  // namespace
+}  
 
 void begin() {
     load();
@@ -98,7 +98,7 @@ void begin() {
 void award(Event event) {
     const uint16_t points = pointsFor(event);
     if (points == 0) {
-        return;  // Count o evento senza punti: no-op
+        return;  
     }
     load();
     s_score = clampScore(static_cast<uint64_t>(s_score) + points);
@@ -184,4 +184,4 @@ void runMenu() {
     navigation::waitRelease();
 }
 
-}  // namespace mascot
+}  

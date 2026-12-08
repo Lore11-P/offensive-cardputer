@@ -5,9 +5,9 @@
 
 #include <nvs.h>
 
-// Record dei giochi: NVS namespace "orbit-scores", una chiave per gioco.
-// Il formato legacy 2.x era /scores.txt; la migrazione avviene al primo
-// submit se il file esiste (vedi ScoresMigration nel firmware 2.x).
+
+
+
 namespace games {
 namespace scores {
 namespace detail {
@@ -24,7 +24,7 @@ inline void makeKey(const char* game, char* out, size_t cap) {
     out[n] = '\0';
 }
 
-}  // namespace detail
+}  
 
 inline uint32_t best(const char* game) {
     char key[16] = {};
@@ -60,5 +60,5 @@ inline bool preferSD() {
 
 inline void mergeBackends() {}
 
-}  // namespace scores
-}  // namespace games
+}  
+}  

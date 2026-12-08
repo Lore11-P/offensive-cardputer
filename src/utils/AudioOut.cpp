@@ -14,27 +14,27 @@ namespace audioout {
 namespace {
 
 Audio* g_decoder = nullptr;
-int g_volume = 12;  // 0..21, come la scala del decoder
+int g_volume = 12;  
 bool g_speakerReleased = false;
-// true se I2S_NUM_0 e' installato dal decoder. endPlayback() della Radio lo
-// rilascia: senza questo flag la Musica (percorso legacy) scriverebbe su un
-// driver assente e resterebbe muta.
+
+
+
 bool g_i2sOwned = false;
 
-// --- Metadati ICY ------------------------------------------------------------
-// Limiti doc: 255 byte stazione, 511 byte titolo (UTF-8, terminatore escluso).
+
+
 char g_station[256] = {0};
 char g_title[512] = {0};
 
-// --- Registrazione -----------------------------------------------------------
-// Ring piccolo, allocato solo durante la REC: il callback copia in RAM, la SD
-// viene scritta da pump(). Nessun buffer fisso quando la radio non registra.
-constexpr uint32_t kRingSamples = 8192;  // 16 KB, circa 170 ms a 48 kHz stereo
+
+
+
+constexpr uint32_t kRingSamples = 8192;  
 constexpr uint32_t kRingBytes = kRingSamples * sizeof(int16_t);
 constexpr uint32_t kRingMask = kRingSamples - 1;
-// Ogni pump scrive al massimo 2 KB: il loop del decoder non resta fermo per
-// una scrittura SD lunga.
-constexpr uint32_t kWriteChunkSamples = 1024;  // 2 KB
+
+
+constexpr uint32_t kWriteChunkSamples = 1024;  
 int16_t* g_ring = nullptr;
 volatile uint32_t g_head = 0;
 volatile uint32_t g_tail = 0;
@@ -51,7 +51,7 @@ void releaseSpeaker() {
         return;
     }
     M5Cardputer.Speaker.stop();
-    M5Cardputer.Speaker.end();  // libera il bus I2S per il decoder
+    M5Cardputer.Speaker.end();  
     g_speakerReleased = true;
     logger::info("Audio: I2S passato al decoder");
 }
@@ -101,20 +101,20 @@ void put32(uint8_t* p, uint32_t value) {
     p[3] = static_cast<uint8_t>((value >> 24) & 0xFF);
 }
 
-// WAV PCM 16 bit stereo: 44 byte di intestazione, poi i campioni.
+
 bool writeWavHeader(File& file, uint32_t dataBytes, uint32_t sampleRate) {
     uint8_t h[44] = {0};
     std::memcpy(h + 0, "RIFF", 4);
     put32(h + 4, 36 + dataBytes);
     std::memcpy(h + 8, "WAVE", 4);
     std::memcpy(h + 12, "fmt ", 4);
-    put32(h + 16, 16);                            // dimensione blocco fmt
-    put16(h + 20, 1);                             // PCM
-    put16(h + 22, 2);                             // stereo
+    put32(h + 16, 16);                            
+    put16(h + 20, 1);                             
+    put16(h + 22, 2);                             
     put32(h + 24, sampleRate);
-    put32(h + 28, sampleRate * 4);                // byte al secondo
-    put16(h + 32, 4);                             // block align
-    put16(h + 34, 16);                            // bit per campione
+    put32(h + 28, sampleRate * 4);                
+    put16(h + 32, 4);                             
+    put16(h + 34, 16);                            
     std::memcpy(h + 36, "data", 4);
     put32(h + 40, dataBytes);
     if (!file.seek(0)) {
@@ -145,8 +145,8 @@ void pushInterleaved(const int16_t* src, uint32_t count) {
     g_head += count;
 }
 
-// Gli stream mono vengono salvati come stereo (stesso campione L/R), cosi'
-// l'intestazione resta sempre 16 bit / 2 canali come richiesto.
+
+
 void pushMono(const int16_t* src, uint32_t frames) {
     if (g_ring == nullptr) {
         return;
@@ -198,8 +198,8 @@ void finishRecording() {
         }
     }
     if (g_file) {
-        // Il sample rate puo' essere diventato noto dopo l'apertura: il WAV
-        // viene completato ora con il valore reale dello stream.
+        
+        
         const uint32_t live = g_decoder ? g_decoder->getSampleRate() : 0;
         if (live >= 8000) {
             g_recRate = live;
@@ -216,7 +216,7 @@ void finishRecording() {
         logger::warn("Audio: REC, %u campioni persi (ring pieno)",
                      static_cast<unsigned>(g_droppedSamples));
     }
-    // Il ring vive solo durante la registrazione.
+    
     delete[] g_ring;
     g_ring = nullptr;
     g_head = 0;
@@ -231,8 +231,8 @@ void pumpRecording() {
     if (used == 0) {
         return;
     }
-    // Una sola fetta da 2 KB per pump(): decoder().loop() ha sempre la
-    // precedenza e il ring assorbe le pause della SD.
+    
+    
     const uint32_t idx = g_tail & kRingMask;
     const uint32_t chunk = std::min(
         std::min(used, kRingSamples - idx), kWriteChunkSamples);
@@ -251,9 +251,9 @@ void pumpRecording() {
     }
 }
 
-}  // namespace
+}  
 
-// Helper dei callback: static per restare interni a questo file.
+
 static void setStation(const char* info) {
     copyText(g_station, sizeof(g_station), info);
 }
@@ -268,10 +268,10 @@ static void capturePcm(int16_t* buff, uint16_t len) {
         return;
     }
     if (g_decoder->getBitsPerSample() != 16) {
-        return;  // shortcut: stream 8 bit non registrati, la radio usa MP3/AAC 16 bit
+        return;  
     }
-    // Il costruttore della libreria parte da 16000: il rate vero si conosce
-    // solo dopo il primo frame decodificato.
+    
+    
     const uint32_t live = g_decoder->getSampleRate();
     if (live >= 8000) {
         g_recRate = live;
@@ -283,10 +283,10 @@ static void capturePcm(int16_t* buff, uint16_t len) {
     }
 }
 
-}  // namespace audioout
+}  
 
-// Callback weak della libreria ESP32-audioI2S (vedi Audio.h). Devono avere
-// linkage globale: qui restano leggeri e non bloccano mai il decoder.
+
+
 void audio_showstation(const char* info) {
     audioout::setStation(info);
 }
@@ -297,7 +297,7 @@ void audio_showstreamtitle(const char* info) {
 
 void audio_process_extern(int16_t* buff, uint16_t len, bool* continueI2S) {
     if (continueI2S != nullptr) {
-        *continueI2S = true;  // il PCM deve comunque arrivare allo speaker
+        *continueI2S = true;  
     }
     audioout::capturePcm(buff, len);
 }
@@ -306,20 +306,20 @@ namespace audioout {
 
 Audio& decoder() {
     decoderReady();
-    assert(g_decoder != nullptr);  // i chiamanti usano beginPlayback()/decoderReady()
+    assert(g_decoder != nullptr);  
     return *g_decoder;
 }
 
 bool decoderReady() {
     if (g_decoder == nullptr) {
-        // Nothrow: con heap frammentato il firmware non deve abortire per
-        // una web radio. I chiamanti controllano il risultato.
+        
+        
         g_decoder = new (std::nothrow) Audio();
         if (g_decoder == nullptr) {
             logger::error("Audio: decoder non allocato (heap %u)",
                           static_cast<unsigned>(ESP.getFreeHeap()));
         } else {
-            // Il costruttore di Audio installa I2S_NUM_0.
+            
             g_i2sOwned = true;
         }
     }
@@ -343,37 +343,37 @@ void setVolume(int value) {
 
 bool beginPlayback() {
     if (g_recording || g_file) {
-        stopRecording();  // una REC rimasta aperta non deve restare orfana
+        stopRecording();  
     }
     releaseSpeaker();
-    // Se il modulo Audio sta usando il microfono, I2S0 e' occupato e
-    // M5.Mic.end() resetta anche il codec ES8311: la radio deve riprendersi
-    // il bus e riaccendere il percorso DAC prima di (ri)creare il decoder.
+    
+    
+    
     const bool micWasRunning = M5Cardputer.Mic.isRunning();
     M5Cardputer.Mic.end();
     if (micWasRunning) {
-        M5Cardputer.Speaker.begin();  // riscrive i registri ES8311 del DAC
-        M5Cardputer.Speaker.end();    // libera subito I2S1
+        M5Cardputer.Speaker.begin();  
+        M5Cardputer.Speaker.end();    
     }
     if (!decoderReady()) {
-        restoreSpeaker();  // ridà almeno lo speaker alla UI
+        restoreSpeaker();  
         return false;
     }
     Audio& audio = *g_decoder;
-    // Il microfono (M5.Mic) usa I2S_NUM_0 come il decoder: se un altro modulo
-    // lo ha fermato o riconfigurato, qui il driver viene ripristinato prima
-    // di aprire lo stream.
+    
+    
+    
     reinit();
     if (!g_i2sOwned) {
         restoreSpeaker();
         return false;
     }
-    // I pin non sono cablati a mano: si leggono dalla board.
+    
     const auto cfg = M5Cardputer.Speaker.config();
     const bool pinsOk = audio.setPinout(cfg.pin_bck, cfg.pin_ws, cfg.pin_data_out);
     if (!pinsOk) {
-        // Non lasciare I2S0 installato ne' lo speaker chiuso se la
-        // configurazione dei pin fallisce.
+        
+        
         i2s_driver_uninstall(I2S_NUM_0);
         g_i2sOwned = false;
         restoreSpeaker();
@@ -387,14 +387,14 @@ bool beginPlayback() {
     return g_speakerReleased && pinsOk;
 }
 
-// Percorso 1.21: niente Mic.end() e niente reinit I2S0 nel caso normale.
-// Se Radio ha rilasciato I2S0 (endPlayback), viene reinstallato solo allora.
-// Ripristina il comportamento del lettore Musica senza toccare Radio/Audio.
+
+
+
 bool beginPlaybackLegacy() {
     releaseSpeaker();
-    // Solo se il microfono e' davvero acceso (modulo Audio): chiude I2S0 e
-    // riaccende il DAC ES8311. Nel percorso normale non fa nulla, quindi la
-    // Musica 1.21 resta invariata.
+    
+    
+    
     if (M5Cardputer.Mic.isRunning()) {
         M5Cardputer.Mic.end();
         M5Cardputer.Speaker.begin();
@@ -432,8 +432,8 @@ void endPlaybackLegacy() {
     if (g_decoder != nullptr && g_i2sOwned) {
         g_decoder->stopSong();
     }
-    // Rilascia I2S0 a fine ascolto: senza questo il microfono del modulo
-    // Audio (stesso I2S_NUM_0) non riuscirebbe ad aprirsi.
+    
+    
     if (g_i2sOwned) {
         i2s_driver_uninstall(I2S_NUM_0);
         g_i2sOwned = false;
@@ -442,9 +442,9 @@ void endPlaybackLegacy() {
 }
 
 void reinit() {
-    // Config identica a quella del costruttore di Audio: 16 DMA buffer da
-    // 512 frame, TX master, 16 bit stereo. Il sample rate viene poi impostato
-    // dal decoder quando conosce lo stream.
+    
+    
+    
     if (g_i2sOwned) {
         i2s_driver_uninstall(I2S_NUM_0);
         g_i2sOwned = false;
@@ -471,15 +471,15 @@ void reinit() {
 }
 
 void endPlayback() {
-    // Prima si ferma la sorgente, poi si chiude il WAV: nessun altro PCM
-    // arriva nel ring mentre lo si svuota e si riscrive l'header.
+    
+    
     if (g_decoder != nullptr && g_i2sOwned) {
         g_decoder->stopSong();
     }
     if (g_recording || g_file) {
         stopRecording();
     }
-    // Libera I2S0: il microfono (M5.Mic) e altri moduli possono riusarlo.
+    
     if (g_i2sOwned) {
         i2s_driver_uninstall(I2S_NUM_0);
         g_i2sOwned = false;
@@ -496,7 +496,7 @@ void releaseDecoder() {
         i2s_driver_uninstall(I2S_NUM_0);
         g_i2sOwned = false;
     }
-    // Il distruttore libera i buffer interni (MP3/AAC/FLAC, playlist).
+    
     delete g_decoder;
     g_decoder = nullptr;
     restoreSpeaker();
@@ -506,9 +506,9 @@ void pump() {
     if (g_decoder != nullptr) {
         g_decoder->loop();
     }
-    // Fette da 2 KB: al massimo 4 per pump (8 KB), così il decoder riprende
-    // il controllo prima del frame successivo e non resta fermo su una
-    // scrittura unica da 16 KB. I drop sono esposti da recordingDropped().
+    
+    
+    
     for (int i = 0; i < 4 && ringUsed() > 0; ++i) {
         pumpRecording();
     }
@@ -542,7 +542,7 @@ bool startRecording(const char* path) {
         return false;
     }
     if (g_ring == nullptr) {
-        // 16 KB servono solo mentre si registra: controllo e allocazione qui.
+        
         const uint32_t freeHeap = ESP.getFreeHeap();
         if (freeHeap < kRingBytes + 8192U) {
             logger::warn("Audio: heap insufficiente per ring REC (%u byte)", freeHeap);
@@ -613,4 +613,4 @@ bool recordingError() {
     return g_recError;
 }
 
-}  // namespace audioout
+}  

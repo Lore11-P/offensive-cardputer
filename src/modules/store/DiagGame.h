@@ -1,6 +1,6 @@
 #pragma once
 
-// 2048 incorporato solo per la build diagnostica ORBIT_DIAG_AUTOGAME.
+
 static const char kDiagGame[] = R"ORBIT_WREN(// name: 2048
 // desc: Unisci le tessere e arriva a 2048. Frecce per muovere.
 // version: 1.0

@@ -124,7 +124,7 @@ void drawGameOver(int score, uint32_t best) {
     display::textCentered(y + 35, "INVIO=riprova  `=esci", display::kMuted, 0);
 }
 
-// Un solo salvataggio a fine partita o su ESC, mai a ogni livello.
+
 void saveScore(int completed) {
     const uint32_t points = static_cast<uint32_t>(std::max(0, completed));
     if (points == 0) {
@@ -135,7 +135,7 @@ void saveScore(int completed) {
     }
 }
 
-}  // namespace
+}  
 
 void runSimon() {
     uint32_t best = scores::best("simon");
@@ -216,6 +216,6 @@ void runSimon() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

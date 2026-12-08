@@ -20,7 +20,7 @@ namespace {
 using namespace chess;
 
 constexpr int kCell = 13;
-constexpr int kBoardX = (240 - 8 * kCell) / 2;  // 68
+constexpr int kBoardX = (240 - 8 * kCell) / 2;  
 constexpr int kBoardY = 19;
 constexpr int kMaxHistory = 256;
 constexpr int kHistoryVisible = 7;
@@ -35,8 +35,8 @@ struct HistoryEntry {
 };
 
 HistoryEntry g_history[kMaxHistory];
-// Posizione prima di g_history[0]: le mosse bastano a ricostruire ogni
-// posizione per l'undo, senza tenere una Position per voce.
+
+
 Position g_historyBase;
 int g_historyCount = 0;
 int g_historyScroll = 0;
@@ -94,7 +94,7 @@ Position positionAt(int count) {
 
 void pushHistory(const Position& before, const Move& mv) {
     if (g_historyCount >= kMaxHistory) {
-        // La base avanza con la mossa scartata, cosi' il replay resta valido.
+        
         makeMove(g_historyBase, g_history[0].move);
         for (int i = 1; i < kMaxHistory; ++i) {
             g_history[i - 1] = g_history[i];
@@ -453,17 +453,17 @@ bool insufficientMaterial(const Position& pos) {
     const int whiteMinors = whiteBishops + whiteKnights;
     const int blackMinors = blackBishops + blackKnights;
     if (whiteMinors == 0 && blackMinors == 0) {
-        return true;  // K vs K
+        return true;  
     }
     if (whiteMinors == 1 && blackMinors == 0) {
-        return true;  // K+B/K+N vs K
+        return true;  
     }
     if (blackMinors == 1 && whiteMinors == 0) {
-        return true;  // K vs K+B/K+N
+        return true;  
     }
     if (whiteBishops == 1 && blackBishops == 1) {
-        // Alfieri dello stesso colore: nessuna casa di promozione utile,
-        // quindi e' patta. Colori opposti possono ancora dare matto.
+        
+        
         return ((rowOf(whiteBishopSq) + colOf(whiteBishopSq)) & 1) ==
                ((rowOf(blackBishopSq) + colOf(blackBishopSq)) & 1);
     }
@@ -488,7 +488,7 @@ bool positionEnded(const Position& pos, int& result) {
     return false;
 }
 
-}  // namespace
+}  
 
 void runChess() {
     uint32_t wins = scores::best("chess");
@@ -503,7 +503,7 @@ void runChess() {
         g_difficulty = difficulty;
 
         Position pos = initialPosition();
-        int cursor = 52;  // e2
+        int cursor = 52;  
         int selected = -1;
         Move legal[256];
         int legalCount = 0;
@@ -677,6 +677,6 @@ void runChess() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

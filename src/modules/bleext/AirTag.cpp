@@ -23,11 +23,11 @@ extern "C" int ble_hs_id_set_rnd(const uint8_t* rnd_addr);
 namespace bleext {
 namespace {
 
-constexpr uint8_t kTagStrong = 1 << 0;   // 4C 00 12 19
-constexpr uint8_t kTagOffline = 1 << 1;  // 4C 00 10
+constexpr uint8_t kTagStrong = 1 << 0;   
+constexpr uint8_t kTagOffline = 1 << 1;  
 
-// Apple FindMy: manufacturer data con company ID 0x004C e tipo 0x12
-// (lunghezza 0x19), oppure il pattern "offline finding" 0x10.
+
+
 int classifyAirTag(const AdvertRecord& record) {
   if (!record.hasManufacturer || record.companyId != 0x004C ||
       record.manufacturerLen < 3) {
@@ -108,12 +108,12 @@ void drawSpoofScreen(const uint8_t* mac, uint32_t remainingMs) {
   display::footer("ESC = interrompi");
   display::push();
 }
-#endif  // ENABLE_OFFENSIVE
+#endif  
 
-}  // namespace
+}  
 
 void runAirTagFinder() {
-  powertimer::Hold hold;  // schermata di monitoraggio
+  powertimer::Hold hold;  
   NimBLEScan* scan = scanOrNull();
   if (scan == nullptr) {
     ui::message("Trova AirTag",
@@ -124,7 +124,7 @@ void runAirTagFinder() {
 
   resetDevices();
   setScanHandler(airTagHandler);
-  configureScan(scan, false);  // passivo: nessuna SCAN_REQ trasmessa
+  configureScan(scan, false);  
 
   DeviceSummary* rows = g_deviceRows;
   const auto draw = [&]() {
@@ -193,16 +193,16 @@ void runAirTagSpoof() {
   mac[5] |= 0xC0;
   ble_hs_id_set_rnd(mac);
 
-  // Payload legacy da 31 byte: 1E FF 4C 00 12 19 + 25 byte utili.
+  
   uint8_t payload[31] = {0};
-  payload[0] = 0x1E;  // lunghezza AD structure
-  payload[1] = 0xFF;  // manufacturer specific data
-  payload[2] = 0x4C;  // Apple company ID, little endian
+  payload[0] = 0x1E;  
+  payload[1] = 0xFF;  
+  payload[2] = 0x4C;  
   payload[3] = 0x00;
-  payload[4] = 0x12;  // FindMy/AirTag
-  payload[5] = 0x19;  // lunghezza 25
-  payload[6] = 0x00;  // stato
-  payload[7] = 0x00;  // hint
+  payload[4] = 0x12;  
+  payload[5] = 0x19;  
+  payload[6] = 0x00;  
+  payload[7] = 0x00;  
   esp_fill_random(&payload[8], 23);
 
   NimBLEAdvertisementData data;
@@ -241,8 +241,8 @@ void runAirTagSpoof() {
   logger::info("Trasmissione AirTag terminata");
   navigation::waitRelease();
 }
-#endif  // ENABLE_OFFENSIVE
+#endif  
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

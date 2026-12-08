@@ -32,8 +32,8 @@ void runBrightness() {
     uint32_t nextRepeat = 0;
     bool leftHeld = false;
     bool rightHeld = false;
-    // Il valore si applica subito al pannello ma si salva in NVS una volta
-    // sola all'uscita: con l'auto-repeat si scriverebbe ~11 volte al secondo.
+    
+    
     uint8_t local = config::brightness();
 
     uint32_t lastDraw = 0;
@@ -109,8 +109,8 @@ void runRotation() {
     navigation::waitRelease();
     uint32_t nextRepeat = 0;
     uint32_t lastDraw = 0;
-    // Anteprima su schermo e salvataggio solo all'uscita: cosi' non si
-    // riscrivono tutte le chiavi NVS a ogni passo.
+    
+    
     uint8_t local = config::rotation();
     const uint8_t initial = local;
     bool commit = false;
@@ -264,8 +264,8 @@ void showInfo() {
                             (display::framebufferActive()
                                  ? std::to_string(display::framebufferBytes() / 1024) + " KB"
                                  : std::string("diretto (flicker)")));
-            // Stack residuo minimo del task dei menu: se scende sotto ~2 KB il
-            // firmware e' a rischio di stack overflow (menu con icone fallback).
+            
+            
             lines.push_back("Stack min: " +
                             std::to_string(static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr))) +
                             " B");
@@ -338,7 +338,7 @@ void runTheme() {
             orbit::sky(0, 0, display::width(), display::height(), 0x7E7A);
             display::header("Tema colore", "Impostazioni");
 
-            // Anteprima: pianeta + razzo in orbita, come nella home.
+            
             const int cx = 196;
             const int cy = 56;
             orbit::orbitPath(cx, cy, 34, 12, display::C(display::T_line2), display::C(display::T_line), 0);
@@ -349,7 +349,7 @@ void runTheme() {
             display::text(10, 44, display::themeName(local), display::C(display::T_hi), 4);
             display::text(10, 64, display::themeNote(local), display::C(display::T_text), 0);
 
-            // Barra dei sette temi: quattro bande per palette.
+            
             auto& d = display::g();
             for (int i = 0; i < display::kThemeCount; ++i) {
                 const int bx = 10 + i * 30;
@@ -537,7 +537,7 @@ void resetDefaults() {
     ui::message("Ripristino", {">Impostazioni ripristinate."}, "Impostazioni");
 }
 
-}  // namespace
+}  
 
 void run() {
     MenuManager menu("Impostazioni", "Menu principale");
@@ -555,6 +555,6 @@ void run() {
     menu.run(true);
 }
 
-}  // namespace settings_module
+}  
 
-#endif  // ENABLE_MODULE_SETTINGS
+#endif  

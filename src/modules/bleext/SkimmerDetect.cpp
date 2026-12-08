@@ -20,7 +20,7 @@ constexpr uint8_t kNoManufacturer = 1 << 2;
 constexpr uint8_t kSppUuid = 1 << 3;
 
 bool isExplicitBridgeName(const char* name) {
-  // Moduli serial-to-BLE usati comunemente come bridge da skimmer.
+  
   static const char* kTerms[] = {
       "hc-03", "hc-04", "hc-05", "hc-06", "hc03",  "hc04", "hc05",
       "hc06",  "rn-4",  "rn4",   "bluno",  "serial", "btm",  "spp",
@@ -128,10 +128,10 @@ void drawSkimmer(int count, const DeviceSummary* rows) {
   display::push();
 }
 
-}  // namespace
+}  
 
 void runSkimmerDetect() {
-  powertimer::Hold hold;  // schermata di monitoraggio
+  powertimer::Hold hold;  
   NimBLEScan* scan = scanOrNull();
   if (scan == nullptr) {
     ui::message("Rileva skimmer",
@@ -141,7 +141,7 @@ void runSkimmerDetect() {
 
   resetDevices();
   setScanHandler(skimmerHandler);
-  configureScan(scan, false);  // passivo: nessuna richiesta di scan
+  configureScan(scan, false);  
 
   DeviceSummary* rows = g_deviceRows;
   const auto draw = [&]() {
@@ -172,6 +172,6 @@ void runSkimmerDetect() {
   navigation::waitRelease();
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

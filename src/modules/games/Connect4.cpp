@@ -179,7 +179,7 @@ void drawGameOver(bool playerWon, bool draw, uint32_t wins) {
     display::textCentered(y + 35, "INVIO=riprova  `=esci", display::kMuted, 0);
 }
 
-}  // namespace
+}  
 
 void runConnect4() {
     uint32_t wins = scores::best("connect4");
@@ -267,6 +267,6 @@ void runConnect4() {
     }
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

@@ -33,8 +33,8 @@ volatile int g_targetRssi = kRssiFloor;
 volatile uint32_t g_targetLastMs = 0;
 volatile uint32_t g_targetHits = 0;
 
-// OUI note dei moduli Flipper: 80:E1:26 e 80:E1:27 (ST/STM32WB),
-// 0C:FA:22 (Flipper Devices).
+
+
 bool isFlipperOui(const char* address) {
   static const char* kPrefixes[] = {"80:E1:26", "80:E1:27", "0C:FA:22"};
   for (const char* prefix : kPrefixes) {
@@ -168,10 +168,10 @@ void drawTracker(const std::string& name, const std::string& address,
   display::push();
 }
 
-}  // namespace
+}  
 
 void runFlipperFinder() {
-  powertimer::Hold hold;  // schermata di monitoraggio
+  powertimer::Hold hold;  
   NimBLEScan* scan = scanOrNull();
   if (scan == nullptr) {
     ui::message("Trova Flipper", {"!Stack BLE non disponibile."}, "BLE+");
@@ -181,7 +181,7 @@ void runFlipperFinder() {
   resetDevices();
   g_tracking = false;
   setScanHandler(discoveryHandler);
-  configureScan(scan, true);  // attivo: il nome arriva con la SCAN_RSP
+  configureScan(scan, true);  
 
   navigation::waitRelease();
   const uint32_t start = millis();
@@ -237,7 +237,7 @@ void runFlipperFinder() {
   g_tracking = true;
 
   setScanHandler(trackingHandler);
-  configureScan(scan, false);  // passivo: non serve il nome
+  configureScan(scan, false);  
 
   int ema = kRssiFloor;
   int previousEma = kRssiFloor;
@@ -276,11 +276,11 @@ void runFlipperFinder() {
       if (ema <= kRssiFloor) {
         ema = sample;
       } else {
-        ema = (ema * 3 + sample) / 4;  // media mobile esponenziale
+        ema = (ema * 3 + sample) / 4;  
       }
       peak = std::max(peak, rssiFraction(sample));
     } else {
-      peak *= 0.985f;  // decadimento lento del picco
+      peak *= 0.985f;  
     }
 
     const uint32_t now = millis();
@@ -309,6 +309,6 @@ void runFlipperFinder() {
   navigation::waitRelease();
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

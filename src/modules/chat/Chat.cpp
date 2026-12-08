@@ -45,7 +45,7 @@ constexpr uint32_t kNameQueryTimeoutMs = 1500;
 constexpr uint32_t kPresenceIntervalMs = 5000;
 constexpr uint32_t kNotifyDurationMs = 4000;
 constexpr uint32_t kControlHoldMs = 600;
-constexpr uint16_t kAdvInterval = 160;  // 100 ms (unita' da 0,625 ms)
+constexpr uint16_t kAdvInterval = 160;  
 constexpr uint8_t kControlQuery = 1;
 constexpr uint8_t kControlResponse = 2;
 constexpr uint8_t kControlPresence = 3;
@@ -56,8 +56,8 @@ struct ChatMessage {
     bool mine = false;
 };
 
-// Copia troncata su buffer fisso: nessuna allocazione, usabile dentro le
-// sezioni critiche (interrupt disabilitati).
+
+
 void copyFixed(char* out, size_t cap, const char* text) {
     if (out == nullptr || cap == 0) {
         return;
@@ -89,8 +89,8 @@ struct CounterEntry {
 
 enum class NameCheck { Unique, Taken, Error };
 
-// Array fissi al posto di vector/map: la chat riceve nel task NimBLE e ogni
-// nodo di std::map era una malloc. I limiti sono dichiarati, non impliciti.
+
+
 ChatMessage g_messages[kHistoryMax];
 size_t g_messageStart = 0;
 size_t g_messageCount = 0;
@@ -133,8 +133,8 @@ void textFormat(int x, int y, uint16_t color, uint8_t font, const char* fmt,
     display::text(x, y, text, color, font);
 }
 
-// Identita' in forma fissa: nessuna config::chatNickname() (std::string per
-// valore) dentro i callback.
+
+
 void refreshIdentity() {
     const std::string nick = config::chatNickname();
     std::snprintf(g_selfNick, sizeof(g_selfNick), "%s", nick.c_str());
@@ -188,7 +188,7 @@ void sha256(const char* value, uint8_t out[32]) {
     sha256(reinterpret_cast<const uint8_t*>(value), std::strlen(value), out);
 }
 
-// Canonicalizzazione su buffer fisso: printable + trimRight + minuscolo.
+
 void canonicalInto(const char* value, char out[kNickLen + 1]) {
     size_t len = std::strlen(value);
     while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\0')) {
@@ -219,9 +219,9 @@ void keyMaterial(const char* sender, const char* recipient,
     std::snprintf(out, kMaterialMax, "%s%c%s", a, 0x1F, b);
 }
 
-// shortcut: la chiave AES e' solo SHA-256 dei due nickname, senza segreto
-// condiviso ne' ECDH/pairing: chi conosce i nickname puo' decifrare. Per una
-// riservatezza reale serve uno scambio X25519 con fingerprint verificato.
+
+
+
 void deriveKey(const char* sender, const char* recipient, uint8_t key[32]) {
     char material[kMaterialMax];
     keyMaterial(sender, recipient, material);
@@ -393,8 +393,8 @@ bool parseControlPacket(const uint8_t* raw, size_t len, uint8_t& type,
             type == kControlPresence);
 }
 
-// Estrae il manufacturer data (AD type 0xFF) dal payload grezzo, senza la
-// std::string restituita da getManufacturerData().
+
+
 bool readManufacturerData(const uint8_t* payload, size_t len, uint8_t* out,
                           size_t cap, size_t& outLen) {
     size_t pos = 0;
@@ -662,7 +662,7 @@ void pushMessageLocked(const char* sender, const char* text, bool mine) {
     g_dirty = true;
 }
 
-// true se la coppia indirizzo/contatore e' nuova (non un duplicato).
+
 bool noteCounterLocked(const uint8_t address[6], uint16_t counter) {
     int freeSlot = -1;
     for (int i = 0; i < static_cast<int>(kMaxCounters); ++i) {
@@ -754,8 +754,8 @@ public:
         portEXIT_CRITICAL(&g_lock);
 
         if (added) {
-            // Solo metadati: il contenuto dei messaggi non deve finire sul
-            // seriale USB (log persistenti / acquisibili da terzi).
+            
+            
             logger::info("Chat BLE: messaggio ricevuto, %u byte, ctr=%u",
                          static_cast<unsigned>(std::strlen(text)),
                          static_cast<unsigned>(counter));
@@ -763,9 +763,9 @@ public:
     }
 };
 
-// Una sola istanza viva per tutto il programma: NimBLEScan::stop() non
-// attende il task host, quindi onResult() puo' arrivare dopo lo stop. Un
-// oggetto di stack verrebbe distrutto mentre la vtable e' ancora in uso.
+
+
+
 ChatScanCallbacks g_chatScanCallbacks;
 
 void addLocalMessage(const std::string& text) {
@@ -788,8 +788,8 @@ bool publishMessage(const std::string& text, const std::string& recipient) {
 void drawChat() {
     g_dirty = false;
 
-    // Snapshot su array statico: il disegno avviene ogni secondo o su evento,
-    // e le capacita' degli std::string restano allocate tra un frame e l'altro.
+    
+    
     static ChatMessage messages[kHistoryMax];
     size_t messageCount = 0;
     size_t peers = 0;
@@ -875,7 +875,7 @@ void composeMessage() {
     std::snprintf(g_selfRecipient, sizeof(g_selfRecipient), "%s",
                   config::chatRecipient().c_str());
     const std::string recipient = config::chatRecipient();
-    // Il messaggio compare nella chat solo se e' stato realmente trasmesso.
+    
     if (!publishMessage(fields[1].value, recipient)) {
         ui::message("Chat BLE", {"!Invio non riuscito.", "Messaggio non aggiunto."},
                     "Chat");
@@ -980,8 +980,8 @@ void editNickname() {
     }
 
     config::setChatNickname(candidate);
-    // Il setter salva ma non riporta l'esito: una seconda save() idempotente
-    // dice se NVS ha davvero accettato i valori.
+    
+    
     if (!config::save()) {
         ui::message("Nickname chat",
                     {">Nickname: " + config::chatNickname(),
@@ -1018,8 +1018,8 @@ void editRecipient() {
 
 void runChat() {
     ensureBle();
-    // Usa sempre l'indirizzo pubblico: evita che un modulo precedente
-    // (es. BLE spam) lasci attivo un MAC random non coerente con getAddress().
+    
+    
     NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_PUBLIC);
 
     NimBLEScan* scan = NimBLEDevice::getScan();
@@ -1069,7 +1069,7 @@ void runChat() {
     g_nextPresenceAt = 0;
 
     navigation::waitRelease();
-    // Schermata di monitoraggio: niente spegnimento automatico a meta' chat.
+    
     powertimer::Hold hold;
     bool running = true;
     uint32_t lastDraw = 0;
@@ -1085,9 +1085,9 @@ void runChat() {
         } else if (!config::chatNotifyEnabled() &&
                    static_cast<int32_t>(now - g_nextPresenceAt) >= 0 &&
                    advertising->isAdvertising()) {
-            // In modalita' stealth nessun annuncio rinnova l'advertising: senza
-            // questo il testo dell'ultimo messaggio resterebbe in onda a 100 ms
-            // fino all'uscita dalla chat.
+            
+            
+            
             advertising->stop();
         }
         serviceNotifications();
@@ -1125,7 +1125,7 @@ void runChat() {
     logger::info("Chat BLE: chiusa");
 }
 
-}  // namespace
+}  
 
 void toggleNotifications() {
     const bool enabled = !config::chatNotifyEnabled();
@@ -1165,6 +1165,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace chat
+}  
 
-#endif  // ENABLE_MODULE_CHAT && ENABLE_MODULE_BLE
+#endif  

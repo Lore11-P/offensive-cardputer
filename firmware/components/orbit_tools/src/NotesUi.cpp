@@ -98,7 +98,7 @@ void noteActions(int index, std::function<void()> refresh) {
     menu.run(true);
 }
 
-}  // namespace
+}  
 
 void notesMenu() {
     MenuManager menu("Note", "Strumenti");
@@ -135,4 +135,4 @@ void notesMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_tools
+}  

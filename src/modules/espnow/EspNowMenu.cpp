@@ -104,8 +104,8 @@ struct PendingCmd {
     bool ignored = false;
 };
 
-// Lavoro di finalizzazione spostato dal callback WiFi al task UI: il callback
-// non tocca SD (ne' rinomina ne' sidecar) e non blocca la radio.
+
+
 struct FinalizeJob {
     bool pending = false;
     uint32_t session = 0;
@@ -147,8 +147,8 @@ struct Guard {
     Guard& operator=(const Guard&) = delete;
 };
 
-// Un solo lock per tutte le operazioni SD del modulo: callback WiFi, browser,
-// inbox, storico e trasferimenti non possono intrecciarsi sul filesystem.
+
+
 struct SdGuard {
     SdGuard() {
         if (g_sdMutex != nullptr) {
@@ -211,7 +211,7 @@ volatile bool g_beepPending = false;
 std::string g_notice;
 uint32_t g_noticeUntil = 0;
 
-// --- Testo e nomi -----------------------------------------------------------
+
 
 std::string shorten(const std::string& value, size_t maxChars) {
     if (value.size() <= maxChars) {
@@ -252,8 +252,8 @@ std::string cleanText(const std::string& value, size_t maxLen) {
                      maxLen);
 }
 
-// Comandi: nessuna normalizzazione. Spazi iniziali/finali, maiuscole e
-// caratteri di controllo restano e fanno fallire il matching esatto.
+
+
 std::string strictPrintable(const uint8_t* data, size_t len, size_t maxLen) {
     if (data == nullptr || len > maxLen) {
         return std::string();
@@ -270,7 +270,7 @@ std::string strictPrintable(const uint8_t* data, size_t len, size_t maxLen) {
     return out;
 }
 
-// Clipboard: conserva gli spazi, scarta i caratteri non stampabili.
+
 std::string printableText(const uint8_t* data, size_t len, size_t maxLen) {
     std::string out;
     out.reserve(std::min(len, maxLen));
@@ -381,7 +381,7 @@ std::vector<std::string> wrapLines(const std::string& text, size_t width,
     return lines;
 }
 
-// --- Stato condiviso --------------------------------------------------------
+
 
 void setNotice(const std::string& text, uint32_t durationMs) {
     Guard guard;
@@ -491,7 +491,7 @@ uint8_t waitAck(uint8_t kind, uint16_t seq, uint32_t timeoutMs) {
     return kTxTimeout;
 }
 
-// --- Radio ESP-NOW ----------------------------------------------------------
+
 
 void sendHello();
 void stopRadio();
@@ -579,7 +579,7 @@ void sendHello() {
     g_lastHello = millis();
 }
 
-// --- Ricezione file ---------------------------------------------------------
+
 
 void closeRxLocked() {
     SdGuard sd;
@@ -603,7 +603,7 @@ bool checkRxTimeoutLocked() {
     return false;
 }
 
-// Richiede SdGuard: il chiamante serializza con le altre operazioni SD.
+
 std::string uniqueInboxPath(const std::string& name) {
     const std::string base = std::string(kInboxDir) + "/" + name;
     if (!storage::exists(base, true)) {
@@ -625,7 +625,7 @@ std::string uniqueInboxPath(const std::string& name) {
     return fallback;
 }
 
-// Richiede SdGuard: il chiamante serializza con le altre operazioni SD.
+
 bool fileCrc(const std::string& path, uint32_t& crcOut, uint32_t& sizeOut) {
     File file = storage::openRead(path, true);
     if (!file) {
@@ -698,8 +698,8 @@ bool openRxLocked(const uint8_t* mac, uint32_t session, const uint8_t* nameData,
     return true;
 }
 
-// Verifica CRC, rinomina e sidecar: eseguita dal task UI, mai dal callback
-// WiFi. Tutte le operazioni SD sono sotto SdGuard.
+
+
 void serviceFinalize() {
     FinalizeJob job;
     {
@@ -760,8 +760,8 @@ void serviceFinalize() {
 
     replyAck(job.mac, job.session, ep::AckFinal, job.lastSeq, status, job.noAck);
     if (!job.noAck) {
-        // Siamo nel task UI: il piccolo delay non blocca la radio. Il secondo
-        // frame riduce il falso "conferma assente" se il primo si perde.
+        
+        
         delay(40);
         replyAck(job.mac, job.session, ep::AckFinal, job.lastSeq, status,
                  job.noAck);
@@ -830,17 +830,17 @@ void handleData(const uint8_t* mac, const ep::Packet& packet) {
 
     {
         Guard guard;
-        // ACK del blocco finale perso: il peer puo' ritrasmetterlo anche
-        // mentre la finalizzazione e' in coda nel task UI o e' gia' finita.
+        
+        
         if (packet.session == g_lastRxSession &&
             packet.seq == g_lastRxSeq &&
             std::memcmp(mac, g_lastRxMac, 6) == 0 &&
             static_cast<uint32_t>(millis() - g_lastRxAt) < 10000) {
             finishedDuplicate = true;
         } else if (!g_rx.active) {
-            // nessun trasferimento in corso: ignora
+            
         } else if (std::memcmp(mac, g_rx.mac, 6) != 0) {
-            return;  // un altro peer non puo' iniettare blocchi nella sessione
+            return;  
         } else if (g_rx.session != packet.session) {
             return;
         } else {
@@ -848,7 +848,7 @@ void handleData(const uint8_t* mac, const ep::Packet& packet) {
             if (packet.len == 0 || packet.len > ep::kChunkSize) {
                 status = ep::StSize;
             } else if (packet.seq < g_rx.expected) {
-                status = ep::StOk;  // ritrasmissione: gia' scritto
+                status = ep::StOk;  
             } else if (packet.seq > g_rx.expected) {
                 status = ep::StSeq;
             } else {
@@ -910,8 +910,8 @@ void handleData(const uint8_t* mac, const ep::Packet& packet) {
         return;
     }
     replyAck(mac, packet.session, ep::AckData, packet.seq, status, noAck);
-    // La verifica CRC e la pubblicazione avvengono nel task UI tramite
-    // serviceFinalize(): il callback resta leggero e non tocca SD.
+    
+    
     (void)completed;
 }
 
@@ -922,7 +922,7 @@ void handleAck(const uint8_t* mac, const ep::Packet& packet) {
     bool accepted = false;
     {
         Guard guard;
-        // MAC binding: solo il peer a cui stiamo inviando puo' confermare.
+        
         if (g_txBroadcast || std::memcmp(mac, g_txMac, 6) != 0 ||
             packet.session != g_txSession) {
             return;
@@ -957,8 +957,8 @@ bool parseByteToken(const std::string& token, uint8_t& out) {
     return true;
 }
 
-// Whitelist a matching esatto: niente trim di spazi iniziali, niente
-// case-insensitive, niente newline. "BEEP", " beep" e "beep\n" sono invalidi.
+
+
 CommandSpec parseCommand(const std::string& raw) {
     CommandSpec spec;
     for (char c : raw) {
@@ -1055,13 +1055,13 @@ void handleCommand(const uint8_t* mac, const ep::Packet& packet) {
     if (peerSlot >= 0) {
         if (g_peers[peerSlot].lastCmdMs != 0 &&
             now - g_peers[peerSlot].lastCmdMs < kPeerCmdIntervalMs) {
-            return;  // flood generico di comandi
+            return;  
         }
         g_peers[peerSlot].lastCmdMs = now;
         if (spec.kind == CmdKind::Msg &&
             g_peers[peerSlot].lastMsgMs != 0 &&
             now - g_peers[peerSlot].lastMsgMs < kPeerMsgIntervalMs) {
-            return;  // rate limit piu' severo per i messaggi
+            return;  
         }
         if (spec.kind == CmdKind::Msg) {
             g_peers[peerSlot].lastMsgMs = now;
@@ -1097,8 +1097,8 @@ void handleClipboard(const uint8_t* mac, const ep::Packet& packet) {
         return;
     }
     Guard guard;
-    // Confronto PRIMA di marcare dirty: un peer che ripete lo stesso testo
-    // non deve generare scritture NVS ne' notifiche.
+    
+    
     if (text == g_clipboard) {
         return;
     }
@@ -1106,7 +1106,7 @@ void handleClipboard(const uint8_t* mac, const ep::Packet& packet) {
     const uint32_t now = millis();
     if (slot >= 0 && g_peers[slot].lastClipMs != 0 &&
         now - g_peers[slot].lastClipMs < kPeerClipIntervalMs) {
-        return;  // rate limit per peer
+        return;  
     }
     if (slot >= 0) {
         g_peers[slot].lastClipMs = now;
@@ -1208,8 +1208,8 @@ void snifferCallback(void* buffer, wifi_promiscuous_pkt_type_t type) {
         static_cast<const wifi_promiscuous_pkt_t*>(buffer);
     const uint8_t* frame = packet->payload;
     const uint16_t sigLen = packet->rx_ctrl.sig_len;
-    // Action frame vendor-specific Espressif: cosi' aggiorniamo solo RSSI di
-    // frame ESP-NOW e non di qualsiasi beacon vicino.
+    
+    
     if (sigLen < 28 || (frame[0] & 0xFC) != 0xD0 || frame[24] != 0x7F ||
         frame[25] != 0x18 || frame[26] != 0xFE || frame[27] != 0x34) {
         return;
@@ -1257,10 +1257,10 @@ bool addBroadcastPeer() {
 }
 
 void abortReceiveForExit() {
-    // Il lavoro pesante e' gia' nel task UI: qui si chiude solo un eventuale
-    // parziale e si scarta un finalize rimasto in coda (es. SD assente).
-    // Aspetta i callback gia' entrati: g_ready e' false, quindi non ne
-    // arrivano di nuovi e il wait ha una fine pratica.
+    
+    
+    
+    
     for (int i = 0; i < 200 && g_callbacksActive.load() > 0; ++i) {
         delay(5);
     }
@@ -1330,7 +1330,7 @@ bool startRadio() {
     }
     g_wifiStarted = true;
     WiFi.disconnect();
-    WiFi.setSleep(false);  // niente modem sleep: ACK e timeout piu' stabili
+    WiFi.setSleep(false);  
     if (esp_wifi_set_channel(g_channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
         return false;
     }
@@ -1358,7 +1358,7 @@ bool startRadio() {
 
 void stopRadio() {
     stopSniffer();
-    // Prova a chiudere un file gia' completo prima di spegnere la radio.
+    
     serviceFinalize();
     g_ready = false;
     abortReceiveForExit();
@@ -1367,9 +1367,9 @@ void stopRadio() {
         esp_now_deinit();
         g_radioInit = false;
     }
-    // Deinit non deve lasciare callback che usano i lock mentre li
-    // distruggiamo. Se dopo l'attesa ce n'e' ancora uno, i mutex restano
-    // vivi (li rilascia il processo) invece di causare use-after-free.
+    
+    
+    
     for (int i = 0; i < 200 && g_callbacksActive.load() > 0; ++i) {
         delay(10);
     }
@@ -1387,7 +1387,7 @@ void stopRadio() {
                  static_cast<unsigned>(ESP.getFreeHeap() / 1024));
 }
 
-// --- Configurazione e storico ----------------------------------------------
+
 
 bool saveClipboardIfDirty() {
     std::string text;
@@ -1398,7 +1398,7 @@ bool saveClipboardIfDirty() {
         }
         if (g_clipNextSaveAt != 0 &&
             static_cast<int32_t>(millis() - g_clipNextSaveAt) < 0) {
-            return false;  // backoff dopo un errore NVS
+            return false;  
         }
         text = g_clipboard;
     }
@@ -1415,8 +1415,8 @@ bool saveClipboardIfDirty() {
     }
     if (ok) {
         Guard guard;
-        // dirty = testo non ancora persistito. Si azzera SOLO dopo putString
-        // riuscita; se nel frattempo e' arrivato un testo nuovo resta dirty.
+        
+        
         if (g_clipboard == text) {
             g_clipDirty = false;
         }
@@ -1478,8 +1478,8 @@ void ensureDirs() {
     storage::mkdir("/espnow", true);
     storage::mkdir(kInboxDir, true);
     storage::mkdir(kTmpDir, true);
-    // Residui di un crash precedente: un .part non deve mai raggiungere
-    // l'inbox ne' occupare spazio.
+    
+    
     const std::vector<storage::Entry> stale = storage::listEntries(kTmpDir, true);
     for (const storage::Entry& entry : stale) {
         if (!entry.isDir) {
@@ -1490,7 +1490,7 @@ void ensureDirs() {
 
 enum class TailResult { Missing, Ok, Error };
 
-// Legge la coda del file (max maxBytes). Richiede SdGuard.
+
 TailResult readTextTailLocked(const std::string& path, size_t maxBytes,
                               std::string& out) {
     out.clear();
@@ -1524,7 +1524,7 @@ TailResult readTextTailLocked(const std::string& path, size_t maxBytes,
     }
     file.close();
     if (start > 0) {
-        // La coda puo' iniziare a meta' riga: scarta il primo frammento.
+        
         const size_t newline = out.find('\n');
         if (newline == std::string::npos) {
             out.clear();
@@ -1577,7 +1577,7 @@ void logCommand(bool tx, const std::string& who, const std::string& text) {
         while (lines.size() >= kHistoryMaxLines) {
             lines.erase(lines.begin());
         }
-        // Testo esatto (spazi inclusi) per distinguere " beep" da "beep".
+        
         std::string clean = text.size() > 64 ? text.substr(0, 64) : text;
         char stamp[16];
         std::snprintf(stamp, sizeof(stamp), "[%lus]",
@@ -1610,7 +1610,7 @@ void showHistory() {
             readTextTailLocked(kHistoryPath, kHistoryReadBytes, history);
     }
     if (result == TailResult::Error) {
-        // File grande/illeggibile: non dire "nessun comando", sarebbe falso.
+        
         ui::message("Storico comandi",
                     {"!Storico non leggibile.", "Controlla la microSD."},
                     "ESP-NOW > Comandi");
@@ -1629,10 +1629,10 @@ void showHistory() {
     ui::message("Storico comandi", lines, "ESP-NOW > Comandi");
 }
 
-// --- Comandi e clipboard ----------------------------------------------------
+
 
 void applyLed(uint8_t r, uint8_t g, uint8_t b) {
-    // Cardputer ADV: WS2812 sullo Stamp-S3, esposto da M5Unified.
+    
     M5.Led.setAllColor(r, g, b);
     M5.Led.display();
 }
@@ -1648,7 +1648,7 @@ void processPending(const PendingCmd& pending) {
     const CommandSpec spec = parseCommand(text);
     switch (spec.kind) {
         case CmdKind::Beep:
-            // Un solo tono breve: nessun delay bloccante nel task UI.
+            
             M5Cardputer.Speaker.tone(1900, 120);
             setNotice("Beep remoto", 1200);
             break;
@@ -1657,8 +1657,8 @@ void processPending(const PendingCmd& pending) {
             setNotice("LED remoto", 1200);
             break;
         case CmdKind::Msg:
-            // Nessuna modale bloccante: un flood di msg non puo' congelare
-            // la UI. Il testo resta visibile come banner per qualche secondo.
+            
+            
             M5Cardputer.Speaker.tone(2400, 60);
             setNotice(from + ": " + shorten(spec.text, 28), 6000);
             break;
@@ -1825,7 +1825,7 @@ bool requestClipboard() {
     return changed;
 }
 
-// --- Invio file -------------------------------------------------------------
+
 
 void drawTransfer(const std::string& target, const std::string& file,
                   uint32_t sent, uint32_t total, uint16_t chunk,
@@ -1854,9 +1854,9 @@ void drawTransfer(const std::string& target, const std::string& file,
 
 uint8_t sendReliable(const uint8_t* mac, const ep::Packet& packet,
                      uint8_t ackKind, uint16_t seq) {
-    // Si ritrasmette solo in caso di timeout o errore di invio: un ACK
-    // applicativo (anche negativo) e' definitivo per quel blocco. Cosi' un
-    // ACK in ritardo non viene scambiato per la risposta al nuovo tentativo.
+    
+    
+    
     for (uint8_t attempt = 0; attempt < kTxTries; ++attempt) {
         if (transmit(mac, packet) == ESP_OK) {
             const uint8_t status = waitAck(ackKind, seq, kAckTimeoutMs);
@@ -1970,7 +1970,7 @@ void transferFile(const std::string& path, uint32_t declaredSize,
             return;
         }
         delay(40);
-        sendBroadcast(meta);  // meta duplicata: un frame broadcast puo' perdersi
+        sendBroadcast(meta);  
     } else {
         const uint8_t metaStatus =
             sendReliable(target, meta, ep::AckMeta, 0);
@@ -2102,7 +2102,7 @@ void transferFile(const std::string& path, uint32_t declaredSize,
     navigation::waitRelease();
 }
 
-// --- Browsing SD e inbox ----------------------------------------------------
+
 
 std::string joinPath(const std::string& base, const std::string& name) {
     if (base.empty() || base == "/") {
@@ -2150,7 +2150,7 @@ void browseFiles(const std::string& path, int depth) {
     bool truncated = false;
     {
         SdGuard sd;
-        // Tetto al vettore: una cartella enorme non deve esaurire l'heap.
+        
         entries = storage::listEntries(path, true, 150, &truncated);
     }
     if (entries.empty()) {
@@ -2332,7 +2332,7 @@ void inboxMenu() {
     menu.run(true);
 }
 
-// --- Menu comandi, clipboard, peer, setup ----------------------------------
+
 
 void sendPresetCommand(const std::string& command, const std::string& label) {
     if (!sendCommand(command)) {
@@ -2628,7 +2628,7 @@ void setupMenu() {
     menu.run(true);
 }
 
-// --- Menu principale --------------------------------------------------------
+
 
 void drawMainMenu(int selected) {
     display::clear();
@@ -2717,7 +2717,7 @@ void mainMenu() {
     }
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     if (!espnow::proto::selfTest()) {
@@ -2777,6 +2777,6 @@ void runMenu() {
     saveClipboardIfDirty();
 }
 
-}  // namespace espnow
+}  
 
-#endif  // ENABLE_MODULE_ESPNOW
+#endif  

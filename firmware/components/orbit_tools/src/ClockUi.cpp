@@ -13,8 +13,8 @@
 namespace orbit_tools {
 namespace {
 
-// 2020-01-01 00:00:00 UTC: sotto questa soglia l'ora non e' considerata
-// sincronizzata (NTP mai eseguito o orologio non impostato).
+
+
 constexpr time_t kEpoch2020 = 1577836800;
 constexpr const char* kTimezone = "CET-1CEST,M3.5.0,M10.5.0/3";
 
@@ -150,7 +150,7 @@ void drawClock(const Stopwatch& watch) {
     display::push();
 }
 
-}  // namespace
+}  
 
 void clockScreen() {
     ensureTimezone();
@@ -190,4 +190,4 @@ void clockScreen() {
     navigation::waitRelease();
 }
 
-}  // namespace orbit_tools
+}  

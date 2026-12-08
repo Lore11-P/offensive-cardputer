@@ -1,5 +1,5 @@
-// Orbit palette table (from launcher_orbit, src/orbit/orbit_assets.cpp).
-// Generated once and kept in the firmware so the UI owns every colour.
+
+
 #pragma once
 #include <stdint.h>
 
@@ -45,4 +45,4 @@ constexpr const char* kNotes[kThemeCount] = {"coral on deep indigo",
     "acid lime over violet",
     "white phosphor",
     "ink on paper"};
-}  // namespace orbit_palette
+}  

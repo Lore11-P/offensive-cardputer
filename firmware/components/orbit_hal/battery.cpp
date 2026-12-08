@@ -11,8 +11,8 @@ namespace orbit_hal {
 namespace {
 
 constexpr const char* kTag = "battery";
-constexpr adc_channel_t kChannel = ADC_CHANNEL_9;  // GPIO10 su ESP32-S3
-constexpr int kDivider = 2;                        // R 1:1 sul modulo
+constexpr adc_channel_t kChannel = ADC_CHANNEL_9;  
+constexpr int kDivider = 2;                        
 
 adc_oneshot_unit_handle_t s_unit = nullptr;
 adc_cali_handle_t s_cali = nullptr;
@@ -47,12 +47,12 @@ bool init() {
     caliConfig.atten = ADC_ATTEN_DB_12;
     caliConfig.bitwidth = ADC_BITWIDTH_DEFAULT;
     if (adc_cali_create_scheme_curve_fitting(&caliConfig, &s_cali) != ESP_OK) {
-        s_cali = nullptr;  // senza calibrazione si usa la conversione grezza
+        s_cali = nullptr;  
     }
     return true;
 }
 
-}  // namespace
+}  
 
 int batteryMillivolts() {
     if (!init()) {
@@ -68,7 +68,7 @@ int batteryMillivolts() {
             mv = raw;
         }
     } else {
-        // ADC 12 bit, attenuazione 12 dB: circa 3,1 V fondo scala.
+        
         mv = raw * 3100 / 4095;
     }
     return mv * kDivider;
@@ -83,4 +83,4 @@ int batteryPercent() {
     return std::max(0, std::min(100, pct));
 }
 
-}  // namespace orbit_hal
+}  

@@ -24,7 +24,7 @@ bool waitRetry() {
     }
 }
 
-}  // namespace ui
-}  // namespace games
+}  
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

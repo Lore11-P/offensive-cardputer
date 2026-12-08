@@ -6,8 +6,8 @@
 
 namespace navigation {
 
-// Stato tastiera e coda eventi senza hardware: la logica di differenza si
-// prova sull'host (test/test_core) e resta una sola implementazione.
+
+
 constexpr int kMaxKeys = 16;
 constexpr int kMaxPending = 16;
 
@@ -37,16 +37,16 @@ inline bool arrowKey(char c) {
 }
 
 inline void pushKey(PendingKeys& pending, char c) {
-    // shortcut: coda da 16, sufficiente per un campione della matrice; se
-    // piena il tasto viene scartato. Alzare se la tastiera cambia.
+    
+    
     if (pending.count < kMaxPending) {
         pending.chars[pending.count++] = c;
     }
 }
 
-// Calcola l'evento del campione e accoda i tasti che non possono essere
-// consegnati subito. I caratteri non-freccia entrano in coda PRIMA della
-// scelta: un carattere che arriva con ENTER/ESC non si perde.
+
+
+
 inline EventData stepKeys(const KeyState& prev, const KeyState& cur, PendingKeys& pending) {
     EventData ev;
     const bool newEnter = cur.enter && !prev.enter;
@@ -63,7 +63,7 @@ inline EventData stepKeys(const KeyState& prev, const KeyState& cur, PendingKeys
     }
 
     for (int i = 0; i < freshCount; ++i) {
-        // '`' e' il tasto ESC fisico: non deve uscire come Text.
+        
         if (!arrowKey(fresh[i]) && fresh[i] != '`') {
             pushKey(pending, fresh[i]);
         }
@@ -88,8 +88,8 @@ inline EventData stepKeys(const KeyState& prev, const KeyState& cur, PendingKeys
         chosenArrow = '/';
     }
 
-    // Le frecce fresche non consumate da questo evento restano in coda e
-    // verranno consegnate ai poll successivi invece di essere scartate.
+    
+    
     for (int i = 0; i < freshCount; ++i) {
         if (arrowKey(fresh[i]) && fresh[i] != chosenArrow) {
             pushKey(pending, fresh[i]);
@@ -119,4 +119,4 @@ inline EventData stepKeys(const KeyState& prev, const KeyState& cur, PendingKeys
     return ev;
 }
 
-}  // namespace navigation
+}  

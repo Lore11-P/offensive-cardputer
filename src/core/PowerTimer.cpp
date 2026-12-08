@@ -14,11 +14,11 @@
 namespace powertimer {
 namespace {
 
-// Durata dell'attenuazione prima dello spegnimento.
+
 constexpr uint32_t kWarnMs = 10000;
-// Luminosita' durante il preavviso: bassa ma leggibile.
+
 constexpr uint8_t kDimBrightness = 12;
-// Per quanto resta accesa la schermata di sospensione se non si e' in carica.
+
 constexpr uint32_t kSuspendScreenMs = 8000;
 
 uint32_t s_lastActivity = 0;
@@ -47,8 +47,8 @@ void centerDirect(lgfx::LGFXBase& d, int y, const char* text, uint16_t color, ui
     d.drawString(text, (d.width() - d.textWidth(text)) / 2, y);
 }
 
-// Disegna direttamente sull'LCD: il framebuffer dei giochi resta intatto e
-// alla ripresa basta ripubblicarlo, senza perdere la schermata precedente.
+
+
 void drawSuspendScreen(bool charging, int pct, uint32_t seconds) {
     auto& d = M5Cardputer.Display;
     const int w = d.width();
@@ -95,14 +95,14 @@ void drawSuspendScreen(bool charging, int pct, uint32_t seconds) {
     d.endWrite();
 }
 
-// Percentuale dalla cache del display: evita una lettura PMIC al secondo.
+
 int suspendPercent() {
     const uint16_t sig = display::batterySignature();
     const int pct = static_cast<int>(sig & 0xFF);
     return pct == 0xFF ? -1 : std::min(pct, 100);
 }
 
-}  // namespace
+}  
 
 void begin() {
     s_lastActivity = millis();
@@ -120,7 +120,7 @@ uint32_t timeoutSeconds() {
 void activity() {
     s_lastActivity = millis();
     if (s_dimmed) {
-        // Il primo tasto annulla l'attenuazione e riparte il conteggio.
+        
         s_dimmed = false;
         s_dimDeadline = 0;
         restoreBrightness();
@@ -137,8 +137,8 @@ void tick() {
         return;
     }
 
-    // Fase 2: schermo attenuato, si attende lo spegnimento. Nessuna schermata
-    // modale: la UI continua a essere disegnata, solo molto piu' scura.
+    
+    
     if (s_dimmed) {
         if (millis() >= s_dimDeadline) {
             restoreBrightness();
@@ -148,13 +148,13 @@ void tick() {
         return;
     }
 
-    // Fase 1: e' scaduto il timeout di inattivita'.
+    
     if (millis() - s_lastActivity < limit) {
         return;
     }
     s_savedBrightness = M5Cardputer.Display.getBrightness();
     if (s_savedBrightness < kDimBrightness) {
-        s_savedBrightness = kDimBrightness;  // evita di "schiarire" al ripristino
+        s_savedBrightness = kDimBrightness;  
     }
     M5Cardputer.Display.setBrightness(kDimBrightness);
     s_dimmed = true;
@@ -164,14 +164,14 @@ void tick() {
 }
 
 void powerOff() {
-    // Sospensione software: il deep sleep della Cardputer ADV non ha una
-    // sorgente di risveglio configurata e il dispositivo non si riaccendeva.
-    // Qui si spengono retroilluminazione e CPU resta a 80 MHz, con risveglio
-    // immediato al primo tasto (tastiera o G0).
+    
+    
+    
+    
     logger::info("Sospensione");
     M5Cardputer.Speaker.stop();
 
-    // Attende il rilascio dei tasti per non risvegliarsi subito.
+    
     uint32_t start = millis();
     while (M5Cardputer.Keyboard.isPressed() != 0 && millis() - start < 2000) {
         M5Cardputer.update();
@@ -202,8 +202,8 @@ void powerOff() {
         const uint32_t now = millis();
         if (now - lastRefresh >= 1000) {
             lastRefresh = now;
-            // Riferimento di tensione preso a schermo gia' attenuato: serve a
-            // riconoscere anche una ricarica iniziata prima della sospensione.
+            
+            
             const int16_t mv = M5Cardputer.Power.getBatteryVoltage();
             if (suspendRefMv < 0 && now - suspendStart >= 5000 && mv > 0) {
                 suspendRefMv = mv;
@@ -220,8 +220,8 @@ void powerOff() {
                 M5Cardputer.Display.setBrightness(0);
             }
             if (screenOn) {
-                // Senza ricarica la schermata e' statica: si ridisegna solo
-                // se cambia la percentuale. In ricarica serve il lampeggio.
+                
+                
                 const int pct = suspendPercent();
                 if (charging || pct != lastPct || charging != lastCharging) {
                     drawSuspendScreen(charging, pct, now / 1000);
@@ -233,7 +233,7 @@ void powerOff() {
         delay(20);
     }
 
-    // Attende il rilascio del tasto che ha svegliato il dispositivo.
+    
     start = millis();
     while ((M5Cardputer.Keyboard.isPressed() != 0 || M5Cardputer.BtnA.isPressed()) &&
            millis() - start < 2000) {
@@ -243,13 +243,13 @@ void powerOff() {
 
     setCpuFrequencyMhz(previousCpuMhz);
     M5Cardputer.Display.setBrightness(previousBrightness);
-    // Ripubblica l'ultimo framebuffer del gioco/menu: la schermata di
-    // sospensione era disegnata direttamente sull'LCD.
+    
+    
     display::push();
     logger::info("Ripresa");
     begin();
-    // Il tasto di risveglio e' stato rilasciato durante la sospensione:
-    // riallinea la tastiera per non generare eventi fantasma al ritorno.
+    
+    
     navigation::begin();
 }
 
@@ -261,7 +261,7 @@ Hold::~Hold() {
     if (s_holdCount > 0) {
         --s_holdCount;
     }
-    s_lastActivity = millis();  // alla ripresa il conteggio riparte da zero
+    s_lastActivity = millis();  
 }
 
-}  // namespace powertimer
+}  

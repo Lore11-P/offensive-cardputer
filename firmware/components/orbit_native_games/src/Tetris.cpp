@@ -24,15 +24,15 @@ constexpr int kBoardY = 12;
 constexpr int kPieceCount = 7;
 constexpr int kRotations = 4;
 
-// Maschere 4x4: bit y*4+x. I pezzi classici entrano in un 3x3 (tranne I).
+
 constexpr uint16_t kBaseShapes[kPieceCount] = {
-    0x00F0,  // I
-    0x0660,  // O
-    0x0072,  // T
-    0x0036,  // S
-    0x0063,  // Z
-    0x0071,  // J
-    0x0074,  // L
+    0x00F0,  
+    0x0660,  
+    0x0072,  
+    0x0036,  
+    0x0063,  
+    0x0071,  
+    0x0074,  
 };
 
 inline uint16_t pieceColor(int type) {
@@ -167,7 +167,7 @@ int clearLines() {
         for (int x = 0; x < kBoardW; ++x) {
             g_board[0][x] = 0;
         }
-        ++y;  // ricontrolla la stessa riga dopo lo shift
+        ++y;  
     }
     return cleared;
 }
@@ -221,7 +221,7 @@ void drawBoard(const Piece& piece, uint32_t score, uint32_t lines, int level,
                const Piece& next, bool gameOver, uint32_t best) {
     display::clear();
 
-    // Area di gioco.
+    
     display::g().fillRect(kBoardX - 2, kBoardY - 2,
                           kBoardW * kCell + 4, kBoardH * kCell + 4,
                           display::kPanel);
@@ -238,7 +238,7 @@ void drawBoard(const Piece& piece, uint32_t score, uint32_t lines, int level,
         }
     }
 
-    // Ghost piece (posizione di caduta).
+    
     Piece ghost = piece;
     ghost.y += dropDistance(piece);
     const uint16_t ghostMask = g_shapes[ghost.type][ghost.rot];
@@ -269,7 +269,7 @@ void drawBoard(const Piece& piece, uint32_t score, uint32_t lines, int level,
         }
     }
 
-    // Pannello laterale.
+    
     const int sx = kBoardX + kBoardW * kCell + 10;
     display::text(sx, 8, "TETRIS", display::kAccent, 2);
     display::text(sx, 30, "PUNTI", display::kTextDim, 0);
@@ -313,7 +313,7 @@ void resetGame(Piece& piece, Piece& next, uint32_t& score, uint32_t& lines,
     next = randomPiece();
 }
 
-}  // namespace
+}  
 
 void runTetris() {
     prepareShapes();
@@ -341,7 +341,7 @@ void runTetris() {
         const uint32_t now = millis();
 
         if (ev.type == navigation::Event::Back) {
-            // Uscire a meta' partita non deve buttare via il punteggio.
+            
             if (score > 0) {
                 scores::submit("tetris", static_cast<uint32_t>(score));
             }
@@ -404,7 +404,7 @@ void runTetris() {
             rightRepeat = now + (ev.type == navigation::Event::Right ? 180 : 110);
         }
         if (leftHeld && ev.type != navigation::Event::Left) {
-            // il timer parte solo se il tasto e' gia' tenuto
+            
             if (leftRepeat == 0) {
                 leftRepeat = now + 180;
             }
@@ -481,6 +481,6 @@ void runTetris() {
     g_best = std::max(g_best, score);
 }
 
-}  // namespace games
+}  
 
-#endif  // ENABLE_MODULE_GAMES
+#endif  

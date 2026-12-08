@@ -17,9 +17,9 @@
 #include "orbit_compat.h"
 #include "orbit_store/Store.h"
 
-// Chat del canale pubblico #bluetooth. Il task NimBLE chiama onPacket():
-// li' si parsifica soltanto, la cronologia e' un ring buffer protetto da
-// portMUX e il disegno resta nel task UI.
+
+
+
 namespace orbit_bitchat {
 namespace {
 
@@ -56,8 +56,8 @@ Identity g_identity;
 bool g_identityReady = false;
 char g_lastError[kErrorMax] = {};
 uint32_t g_nextAnnounceAt = 0;
-// TX only: ANNOUNCE (161 B) and MESSAGE (174 B). File frames arrive as 469 B
-// fragments and go straight to SD, so this buffer must not stay 96 KB.
+
+
 uint8_t g_packet[512];
 
 void copyFixed(char* out, size_t cap, const char* text) {
@@ -119,8 +119,8 @@ void rememberPeerLocked(const Incoming& incoming) {
     g_dirty = true;
 }
 
-// Nome da mostrare per un MESSAGE: quello nel pacchetto, poi la cache degli
-// ANNOUNCE, infine "peer" come da requisito per i mittenti sconosciuti.
+
+
 void senderForLocked(const Incoming& incoming, char* out, size_t cap) {
     if (incoming.nickname[0] != '\0') {
         copyFixed(out, cap, incoming.nickname);
@@ -136,10 +136,10 @@ void senderForLocked(const Incoming& incoming, char* out, size_t cap) {
     copyFixed(out, cap, "peer");
 }
 
-// Callback del trasporto (task NimBLE): copia solo i byte e torna. Crypto e
-// DEFLATE (stack pesante) girano nel task UI, non nello host NimBLE da 4 KB.
+
+
 constexpr size_t kRxSlots = 8;
-constexpr size_t kRxMax = 600;  // announce 161 / message 174 / app compressed <=512
+constexpr size_t kRxMax = 600;  
 struct RawPacket {
     uint16_t len;
     uint8_t data[kRxMax];
@@ -149,8 +149,8 @@ size_t g_rxHead = 0;
 size_t g_rxTail = 0;
 portMUX_TYPE g_rxLock = portMUX_INITIALIZER_UNLOCKED;
 
-// Anti-replay: lo stesso frame può arrivare da due link o essere ritrasmesso.
-// (sender, timestamp) identifica un messaggio: il timestamp è in millisecondi.
+
+
 constexpr size_t kSeenMsgMax = 16;
 struct SeenMessage {
     uint8_t sender[8];
@@ -176,12 +176,12 @@ void onPacket(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0) {
         return;
     }
-    // Image slices are stored straight into the reassembly slot array here, on
-    // the transport task: a 41-45 KB transfer then never depends on the 8-slot
-    // queue below, so neither a full-screen redraw nor the editor can drop a
-    // fragment. A compressed slice (its 13-byte header is inside the DEFLATE
-    // stream, and puff needs ~3 KB of stack) is parked here and inflated by the
-    // UI task in imageDrainParked(). Signed slices take the queue.
+    
+    
+    
+    
+    
+    
     if (imageAcceptWire(data, len)) {
         return;
     }
@@ -193,16 +193,16 @@ void onPacket(const uint8_t* data, size_t len) {
     g_rx[slot].len = static_cast<uint16_t>(len);
     std::memcpy(g_rx[slot].data, data, len);
     if (g_rxHead - g_rxTail >= kRxSlots) {
-        ++g_rxTail;  // full: scarta il più vecchio
+        ++g_rxTail;  
     }
     ++g_rxHead;
     portEXIT_CRITICAL(&g_rxLock);
 }
 
 void drainIncoming() {
-    // A compressed fragment parked by the transport callback is inflated first:
-    // the RX ring below may already hold later slices of the same photo, and
-    // the slot array wants them after their transfer exists.
+    
+    
+    
     imageDrainParked();
     for (;;) {
         RawPacket packet;
@@ -219,8 +219,8 @@ void drainIncoming() {
         if (!parseIncoming(packet.data, packet.len, &incoming)) {
             continue;
         }
-        // Un nostro pacchetto ritrasmesso da un relay non deve creare un peer
-        // fantasma né comparire come messaggio di un altro.
+        
+        
         if (g_identityReady &&
             std::memcmp(incoming.senderId, g_identity.peerId, 8) == 0) {
             continue;
@@ -233,8 +233,8 @@ void drainIncoming() {
             portENTER_CRITICAL(&g_lock);
             rememberPeerLocked(incoming);
             portEXIT_CRITICAL(&g_lock);
-            // Il primo ANNOUNCE verificato ci dà il clock: rispondiamo subito,
-            // senza aspettare il prossimo tick di 5 s (l'app può chiudere prima).
+            
+            
             g_nextAnnounceAt = 0;
             g_dirty = true;
             continue;
@@ -266,7 +266,7 @@ void textFormat(int x, int y, uint16_t color, const char* fmt, ...) {
 void drawChat() {
     g_dirty = false;
 
-    // Snapshot sotto lock: il disegno non legge la cronologia condivisa.
+    
     static HistoryLine lines[kHistoryMax];
     size_t count = 0;
     size_t seen = 0;
@@ -348,10 +348,10 @@ void drawEditor(const char* buffer, size_t len) {
     display::push();
 }
 
-// Called from every UI loop (chat and editor): imageSave() consumes a
-// completed transfer and reports a failed or incomplete one on the chat.
-// Returns true when it changed what is on screen (the save gives the
-// framebuffer back, so a caller that draws one shot must redraw).
+
+
+
+
 bool serviceImage() {
     if (imageReady()) {
         char path[64] = {};
@@ -361,8 +361,8 @@ bool serviceImage() {
             pushHistoryLocked("BitChat", "Foto salvata in /sd/photos", false);
             portEXIT_CRITICAL(&g_lock);
         } else {
-            // imageSave() consumes the transfer; the reason it recorded is the
-            // one to show (it may be "not a JPEG" or "SD absent").
+            
+            
             const uint8_t why = imageTakeLost();
             setError(why == 2   ? "foto non salvata: memoria"
                      : why == 4 ? "foto non valida"
@@ -390,7 +390,7 @@ bool serviceImage() {
     }
 }
 
-// Input locale: ENTER conferma, backtick (ESC) annulla, backspace cancella.
+
 bool editText(char* out, size_t cap) {
     char buffer[kInputMax + 1] = {};
     size_t len = 0;
@@ -400,9 +400,9 @@ bool editText(char* out, size_t cap) {
     for (;;) {
         navigation::update();
         const navigation::EventData event = navigation::poll();
-        // The photo is stored by the transport callback; the editor still has
-        // to drain messages and consume a completed transfer, otherwise a
-        // photo that arrives while typing is stored late or lost.
+        
+        
+        
         drainIncoming();
         if (serviceImage()) {
             redraw = true;
@@ -416,7 +416,7 @@ bool editText(char* out, size_t cap) {
                 buffer[--len] = '\0';
                 redraw = true;
             } else if (!navigation::backspacePressed()) {
-                return false;  // backtick/ESC
+                return false;  
             }
         } else if (event.type == navigation::Event::Text && len < kInputMax) {
             if (event.ch >= 0x20 && event.ch < 0x7F) {
@@ -425,7 +425,7 @@ bool editText(char* out, size_t cap) {
                 redraw = true;
             }
         } else if (len < kInputMax) {
-            // Le frecce sono caratteri fisici sulla Cardputer.
+            
             char c = 0;
             if (event.type == navigation::Event::Up) {
                 c = ';';
@@ -507,16 +507,16 @@ void runChat() {
     std::memset(g_seen, 0, sizeof(g_seen));
     g_seenNext = 0;
     imageReset();
-    // The chat does not need the SD: release the FATFS mount (~16-37 KB) so
-    // the slot array always has one contiguous block, even after a visit to
-    // Strumenti -> Scheda SD. Safe here: every other screen has closed its
-    // files before returning.
+    
+    
+    
+    
     orbit_store::unmountSd();
-    // After a game the heap can be too fragmented for a 64,800 B sprite and
-    // Display.cpp falls back to 8bpp. Try the 16bpp upgrade once now that the
-    // SD is gone; it is a no-op when the sprite is already 16bpp.
+    
+    
+    
     display::restoreFramebuffer();
-    // Frame rimasti dalla sessione precedente non devono entrare in questa.
+    
     portENTER_CRITICAL(&g_rxLock);
     g_rxHead = 0;
     g_rxTail = 0;
@@ -568,9 +568,9 @@ void runChat() {
             drawChat();
             lastDraw = now;
         }
-        // While a transfer runs, poll the radio every 2 ms: a full-screen
-        // redraw is enough to lose a burst if the queue is the only place a
-        // slice can land (signed slices still use it).
+        
+        
+        
         delay(imageActive() ? 2 : 25);
     }
 
@@ -580,7 +580,7 @@ void runChat() {
     navigation::waitRelease();
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("BitChat", "Bluetooth");
@@ -598,4 +598,4 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_bitchat
+}  

@@ -1,16 +1,16 @@
-// Host-side check of the vendored TweetNaCl, used by orbit_bitchat for
-// Ed25519 signatures and SHA-256 peer IDs. It does not touch NVS or NimBLE:
-// it only proves that third_party/tweetnacl.c agrees byte-for-byte with the
-// official BitChat client (whose signatures verify with libsodium/OpenSSL).
-//
-// Build (see run_host_test.ps1):
-//   gcc -c third_party/tweetnacl.c -o tweetnacl.o
-//   g++ -I third_party tests/nacl_host.cpp tweetnacl.o -o nacl_host.exe
-//
-// Commands:
-//   peerid <noisePubHex32>          -> first 8 bytes of SHA256(noisePub)
-//   sign   <skHex64> <msgHex>       -> 64-byte Ed25519 signature hex
-//   open   <pkHex32> <msgHex> <sigHex> -> exit 0 when valid, 1 when not
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include <cstdio>
 #include <cstring>
@@ -21,8 +21,8 @@ extern "C" {
 #include "tweetnacl.h"
 }
 
-// tweetnacl.c calls randombytes() from crypto_sign_keypair / crypto_box_keypair.
-// Nothing here generates keys, but the whole object is linked, so resolve it.
+
+
 extern "C" void randombytes(unsigned char* p, unsigned long long n) {
     std::memset(p, 0, static_cast<size_t>(n));
 }
@@ -65,8 +65,8 @@ int main(int argc, char** argv) {
     const std::string cmd = argv[1];
 
 #ifdef HAVE_SHA256
-    // tweetnacl.c as vendored implements SHA-512 only; run_host_test.ps1 sets
-    // HAVE_SHA256 when the object actually exports crypto_hash_sha256_tweet.
+    
+    
     if (cmd == "peerid") {
         auto pub = fromHex(argv[2]);
         if (pub.size() != 32) {
@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
         }
         unsigned char hash[crypto_hash_sha256_BYTES];
         crypto_hash_sha256_tweet(hash, pub.data(), 32);
-        printHex(hash, 8);  // BitChat peerID = SHA256(noisePub)[0..7]
+        printHex(hash, 8);  
         return 0;
     }
 #endif
@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "sign: tweetnacl error %d\n", rc);
             return 1;
         }
-        printHex(sm.data(), 64);  // detached signature
+        printHex(sm.data(), 64);  
         return 0;
     }
 

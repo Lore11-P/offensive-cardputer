@@ -65,7 +65,7 @@ void notBuilt() {
                 "WiFi+");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("WiFi+", "Menu principale");
@@ -89,6 +89,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace wifiext
+}  
 
-#endif  // ENABLE_MODULE_WIFIEXT
+#endif  

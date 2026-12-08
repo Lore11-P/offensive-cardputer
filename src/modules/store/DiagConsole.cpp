@@ -96,8 +96,8 @@ void taskLine(const char* name) {
 }
 
 void tasks() {
-    // uxTaskGetSystemState non e' compilato in questa configurazione FreeRTOS:
-    // si interrogano i task noti per nome.
+    
+    
     Serial.printf("[DIAG] tasks=%u\n", static_cast<unsigned>(uxTaskGetNumberOfTasks()));
     Serial.flush();
     taskLine("loopTask");
@@ -157,7 +157,7 @@ void handle(char* line) {
     } else if (*line != 0) {
         Serial.printf("[DIAG] sconosciuto: %s (help)\n", line);
     }
-    // La CDC perde caratteri se si accoda piu' di una riga senza drenare.
+    
     Serial.flush();
 }
 
@@ -178,14 +178,14 @@ void consoleTask(void*) {
             } else if (g_lineLen + 1 < sizeof(g_line)) {
                 g_line[g_lineLen++] = c;
             } else {
-                g_lineLen = 0;  // riga troppo lunga: scartata
+                g_lineLen = 0;  
             }
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
-}  // namespace
+}  
 
 void begin() {
     if (g_gone == nullptr) {
@@ -205,7 +205,7 @@ void pause() {
     }
     g_stop = true;
     if (xSemaphoreTake(g_gone, pdMS_TO_TICKS(500)) == pdTRUE) {
-        // Il task si e' cancellato: lascia all'idle il tempo di liberare lo stack.
+        
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     g_task = nullptr;
@@ -222,6 +222,6 @@ void resume() {
     }
 }
 
-}  // namespace diagconsole
+}  
 
-#endif  // ORBIT_DIAG_CONSOLE
+#endif  

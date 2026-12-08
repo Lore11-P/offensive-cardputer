@@ -80,7 +80,7 @@ void drawWaiting(const std::string& title, const std::string& name,
     display::push();
 }
 
-// Attende connessione, cifratura e autorizzazione esplicita del peer.
+
 bool waitHost(const std::string& title, const std::string& name, bool script) {
     powertimer::Hold hold;
     navigation::waitRelease();
@@ -92,12 +92,12 @@ bool waitHost(const std::string& title, const std::string& name, bool script) {
             lastDraw = now;
         }
 
-        // La UI non dice mai "Collegato" prima della cifratura. Dopo il
-        // pairing serve la conferma sulla Cardputer: Just Works non
-        // autentica il central, quindi l'utente verifica l'indirizzo.
+        
+        
+        
         if (hid::linkUp() && hid::linkSecure() && !hid::authorized()) {
-            // Cattura handle e indirizzo mostrati: il task NimBLE puo'
-            // cambiare peer mentre il modale e' aperto.
+            
+            
             hid::PeerIdentity peer;
             if (!hid::peerIdentity(peer)) {
                 delay(20);
@@ -112,8 +112,8 @@ bool waitHost(const std::string& title, const std::string& name, bool script) {
                 return false;
             }
             if (!hid::authorizePeer(peer.handle, peer.address)) {
-                // Peer cambiato durante la conferma: si ridisegna il prompt
-                // sul nuovo indirizzo invece di autorizzarlo.
+                
+                
                 lastDraw = 0;
                 delay(20);
                 continue;
@@ -123,7 +123,7 @@ bool waitHost(const std::string& title, const std::string& name, bool script) {
         }
 
         if (hid::ready()) {
-            // Lascia completare discovery e sottoscrizione prima dei tasti.
+            
             delay(300);
             navigation::waitRelease();
             return hid::ready();
@@ -179,10 +179,10 @@ void drawLive(const std::string& name, uint32_t typed,
     display::push();
 }
 
-// Tastiera dal vivo: ogni tasto della Cardputer diventa un report HID.
-// ESC (') esce senza essere inviato all'host; DEL invia backspace.
+
+
 void runLive(const std::string& name) {
-    // Sessione interattiva: non deve sospendere mentre si digita.
+    
     const powertimer::Hold hold;
     M5Cardputer.update();
     auto& initial = M5Cardputer.Keyboard.keysState();
@@ -206,9 +206,9 @@ void runLive(const std::string& name) {
             break;
         }
         if (!hid::linkUp()) {
-            // Chiudi solo quando il server non ha piu' peer: la
-            // disconnessione di un central estraneo non deve terminare la
-            // sessione dell'host legittimo. ESC resta sempre disponibile.
+            
+            
+            
             if (hid::peerCount() == 0) {
                 break;
             }
@@ -216,13 +216,13 @@ void runLive(const std::string& name) {
             continue;
         }
         if (!hid::authorized()) {
-            break;  // cifratura o autorizzazione persa: nessun invio
+            break;  
         }
 
         bool sent = false;
         if (state.ctrl || state.alt || state.opt) {
-            // Combinazioni CTRL/ALT/ALTGR: si usa il tasto fisico, non il
-            // carattere maiuscolo che la libreria riporta in word.
+            
+            
             const uint8_t mods =
                 static_cast<uint8_t>(state.modifiers | (state.opt ? kModAltGr : 0));
             for (uint8_t code : state.hid_keys) {
@@ -266,7 +266,7 @@ void runLive(const std::string& name) {
                     sent = true;
                 }
             }
-            // Nella libreria M5Cardputer 1.1.1 "del" e' il tasto backspace.
+            
             if (state.del) {
                 if (!lastDel) {
                     if (hid::tapSpecial(kBackspace)) {
@@ -298,7 +298,7 @@ void runLive(const std::string& name) {
     }
 
     hid::releaseAll();
-    // La lettura diretta non aggiorna Navigation: riallinea prima del menu.
+    
     navigation::begin();
 }
 
@@ -483,7 +483,7 @@ void showInfo() {
                 "BLE HID");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("BLE HID", "Menu principale");
@@ -498,6 +498,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace blehid
+}  
 
-#endif  // ENABLE_MODULE_BLEHID
+#endif  

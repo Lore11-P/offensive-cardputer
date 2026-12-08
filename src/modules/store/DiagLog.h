@@ -5,8 +5,8 @@
 #include <cstdarg>
 #include <cstdio>
 
-// Log diagnostico su seriale: attivo nella build ORBIT_DIAG_AUTOGAME (harness)
-// e nella build ORBIT_DIAG_LOG (firmware normale con log su USB CDC).
+
+
 namespace diag {
 
 inline void begin() {}
@@ -26,4 +26,4 @@ inline void log(const char* fmt, ...) {
 #endif
 }
 
-}  // namespace diag
+}  

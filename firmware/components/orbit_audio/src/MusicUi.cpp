@@ -18,10 +18,10 @@
 #include "orbit_compat.h"
 #include "orbit_store/Store.h"
 
-// Music hub for OrbitOS 3.0. Library roots, album/track model and cover format
-// follow the 2.x MusicMenu: /data/Music/<Album>/<track>, optional 64x64 RGB565
-// cover.cvr. Only MP3 and WAV can be played; other extensions stay visible and
-// explain why they cannot be opened.
+
+
+
+
 namespace orbit_audio {
 namespace {
 
@@ -31,7 +31,7 @@ constexpr int kMaxTracks = 150;
 constexpr size_t kMaxDirEntries = 256;
 constexpr int kCoverSide = 64;
 constexpr size_t kCoverBytes = static_cast<size_t>(kCoverSide) * kCoverSide * 2;
-constexpr uint32_t kPlayerTaskStack = 32 * 1024;  // minimp3 scratch is ~16 KB
+constexpr uint32_t kPlayerTaskStack = 32 * 1024;  
 constexpr UBaseType_t kPlayerTaskPriority = 5;
 
 struct Entry {
@@ -318,10 +318,10 @@ bool findLibrary(std::vector<Album>& albums, std::vector<Track>& loose,
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// Cover: 64x64 RGB565 little-endian, kept in RAM as RGB332 (4 KB, or 2 KB at
-// 32x32 when heap is tight). A missing or wrong-sized file is not an error.
-// ---------------------------------------------------------------------------
+
+
+
+
 uint8_t packRgb332(uint16_t px) {
     const uint8_t r5 = (px >> 11) & 0x1F;
     const uint8_t g6 = (px >> 5) & 0x3F;
@@ -543,7 +543,7 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
 
         bool paused = false;
         bool started = false;
-        int action = 0;  // 0 natural end, 1 next, -1 previous, 2 exit
+        int action = 0;  
         uint32_t startedAt = millis();
         uint32_t lastDraw = 0;
         uint32_t nextVolume = 0;
@@ -734,7 +734,7 @@ void runMusic() {
     menu.run(true);
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("Audio", "Home");
@@ -743,4 +743,4 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace orbit_audio
+}  

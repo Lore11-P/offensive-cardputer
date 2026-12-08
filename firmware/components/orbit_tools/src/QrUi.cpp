@@ -16,8 +16,8 @@ namespace {
 constexpr size_t kQrTextMax = 78;
 constexpr size_t kQrMaxVersion = 4;
 
-// Capacita' in byte con ECC_LOW per le versioni 1..4. La libreria non
-// rifiuta un testo troppo lungo: la versione va scelta qui.
+
+
 constexpr size_t kByteCapacity[kQrMaxVersion] = {17, 32, 53, 78};
 
 int chooseVersion(size_t length) {
@@ -34,7 +34,7 @@ void drawQr(QRCode& qr, int version) {
     display::header("QR code", "Strumenti");
 
     const int modules = qr.size;
-    const int total = modules + 8;  // quiet zone di 4 moduli per lato
+    const int total = modules + 8;  
     const int top = 23;
     const int bottom = display::height() - 12;
     const int availableW = display::width() - 8;
@@ -63,7 +63,7 @@ void drawQr(QRCode& qr, int version) {
     display::push();
 }
 
-}  // namespace
+}  
 
 void qrScreen() {
     std::string text;
@@ -78,8 +78,8 @@ void qrScreen() {
         return;
     }
 
-    // Il buffer vive solo durante la generazione e il disegno: viene liberato
-    // prima di entrare nel loop di attesa.
+    
+    
     {
         std::vector<uint8_t> modules(lgfx_qrcode_getBufferSize(static_cast<uint8_t>(version)));
         QRCode qr = {};
@@ -110,4 +110,4 @@ void qrScreen() {
     navigation::waitRelease();
 }
 
-}  // namespace orbit_tools
+}  

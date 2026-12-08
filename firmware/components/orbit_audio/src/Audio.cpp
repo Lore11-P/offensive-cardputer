@@ -12,9 +12,9 @@
 #include "AudioInternal.h"
 #include "orbit_hal/keyboard.h"
 
-// Cardputer ADV internal speaker:
-//   BCK GPIO41, WS GPIO43, DOUT GPIO42, ES8311 at I2C 0x18 (shared bus).
-//   MCLK is not wired: the codec derives it from BCLK (reg 0x01 = 0xB5).
+
+
+
 namespace orbit_audio {
 namespace {
 
@@ -43,8 +43,8 @@ bool codecWrite(uint8_t reg, uint8_t value) {
     return orbit_hal::i2cWriteReg(kCodecAddress, reg, value);
 }
 
-// 0..21 mapped to the ES8311 DAC register: 0x40 (-63.5 dB) .. 0xBF (0 dB),
-// 0.5 dB per step. 0 mutes. Writing 0xBF directly would be full 0 dB.
+
+
 uint8_t volumeRegister(int value) {
     if (value <= 0) {
         return 0x00;
@@ -119,30 +119,30 @@ bool initCodec() {
         return false;
     }
 
-    // Full reset, then the proven M5Unified Cardputer ADV speaker sequence with
-    // the ES8311 clock/format registers for 16-bit I2S slave, MCLK = BCLK.
-    // 0x02..0x08 are the esp-bsp coefficients for MCLK/fs = 32 (32k/44.1k/48k).
+    
+    
+    
     static constexpr uint8_t kSequence[][2] = {
-        {0x00, 0x1F},  // reset all registers
-        {0x00, 0x00},  // release reset
-        {0x00, 0x80},  // CSM power on
-        {0x01, 0xB5},  // MCLK = BCLK, M5Unified value
-        {0x02, 0x18},  // pre-div 1, MULT_PRE = 8x
-        {0x03, 0x10},  // ADC OSR
-        {0x04, 0x10},  // DAC OSR
-        {0x05, 0x00},  // ADC/DAC clock dividers = 1
-        {0x06, 0x03},  // BCLK divider = 4
-        {0x07, 0x00},  // LRCK high divider
-        {0x08, 0xFF},  // LRCK low divider
-        {0x09, 0x0C},  // SDP in: 16 bit, I2S
-        {0x0A, 0x0C},  // SDP out: 16 bit, I2S
-        {0x0D, 0x01},  // power up analog circuitry
-        {0x0E, 0x02},  // analog PGA + ADC modulator
-        {0x12, 0x00},  // power-up DAC
-        {0x13, 0x10},  // enable output to HP drive
-        {0x1C, 0x6A},  // ADC equalizer bypass
-        {0x32, 0xBF},  // DAC volume 0 dB
-        {0x37, 0x08},  // bypass DAC equalizer
+        {0x00, 0x1F},  
+        {0x00, 0x00},  
+        {0x00, 0x80},  
+        {0x01, 0xB5},  
+        {0x02, 0x18},  
+        {0x03, 0x10},  
+        {0x04, 0x10},  
+        {0x05, 0x00},  
+        {0x06, 0x03},  
+        {0x07, 0x00},  
+        {0x08, 0xFF},  
+        {0x09, 0x0C},  
+        {0x0A, 0x0C},  
+        {0x0D, 0x01},  
+        {0x0E, 0x02},  
+        {0x12, 0x00},  
+        {0x13, 0x10},  
+        {0x1C, 0x6A},  
+        {0x32, 0xBF},  
+        {0x37, 0x08},  
     };
 
     for (size_t i = 0; i < sizeof(kSequence) / sizeof(kSequence[0]); ++i) {
@@ -172,7 +172,7 @@ void applyVolume() {
     }
 }
 
-}  // namespace
+}  
 
 namespace internal {
 
@@ -278,7 +278,7 @@ bool stopRequested(volatile bool* stopFlag) {
     return stopFlag != nullptr && *stopFlag;
 }
 
-}  // namespace internal
+}  
 
 bool begin() {
     if (s_tx != nullptr) {
@@ -304,7 +304,7 @@ void end() {
     s_busy = false;
     s_playing = false;
     if (s_codecReady) {
-        codecWrite(0x32, 0x00);  // mute before stopping the clocks
+        codecWrite(0x32, 0x00);  
         codecWrite(0x0D, 0x00);
         codecWrite(0x00, 0x00);
         s_codecReady = false;
@@ -404,4 +404,4 @@ const char* lastError() {
     return s_error[0] == '\0' ? "nessun dettaglio" : s_error;
 }
 
-}  // namespace orbit_audio
+}  

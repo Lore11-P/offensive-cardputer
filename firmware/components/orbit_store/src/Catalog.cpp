@@ -31,7 +31,7 @@ constexpr size_t kMaxGameBytes = 8192;
 constexpr size_t kMaxGames = 24;
 constexpr size_t kSignatureSize = 64;
 
-// Chiave pubblica ECDSA P-256 dello store/OTA (tools/sign_ota.py).
+
 constexpr uint8_t kPublicKey[65] = {
     0x04, 0xD9, 0x29, 0xB0, 0xDE, 0x2F, 0xB8, 0x4C, 0x01, 0x4B, 0x5B, 0x59,
     0xFD, 0xF5, 0x3D, 0x51, 0x27, 0x7B, 0x38, 0x34, 0x43, 0x05, 0xD2, 0xC9,
@@ -110,7 +110,7 @@ std::string jsonString(const cJSON* item) {
     return cJSON_IsString(item) ? std::string(item->valuestring) : std::string();
 }
 
-}  // namespace
+}  
 
 bool fetchCatalog(std::vector<GameInfo>& out, std::string* error) {
     std::string body;
@@ -188,4 +188,4 @@ bool fetchCatalog(std::vector<GameInfo>& out, std::string* error) {
     return true;
 }
 
-}  // namespace orbit_store
+}  

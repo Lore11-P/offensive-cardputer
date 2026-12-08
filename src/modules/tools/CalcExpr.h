@@ -3,11 +3,11 @@
 #include <cmath>
 #include <string>
 
-// Valutatore di espressioni per la calcolatrice.
-// Grammatica: expr := term (('+'|'-') term)*
-//             term := factor (('*'|'/'|'%') factor)*
-//             factor := ('+'|'-') factor | numero | '(' expr ')'
-// '%' e' il resto (fmod), non la percentuale.
+
+
+
+
+
 namespace calc {
 
 namespace detail {
@@ -133,9 +133,9 @@ struct Parser {
     }
 };
 
-}  // namespace detail
+}  
 
-// true se l'intera stringa e' un'espressione valida e finita.
+
 inline bool evaluate(const std::string& text, double& out) {
     if (text.empty()) {
         return false;
@@ -147,7 +147,7 @@ inline bool evaluate(const std::string& text, double& out) {
     if (!parser.ok || *parser.p != '\0' || !std::isfinite(value)) {
         return false;
     }
-    // Evita "-0" e rumore numerico sulle sottrazioni.
+    
     if (std::fabs(value) < 1e-12) {
         value = 0.0;
     }
@@ -155,4 +155,4 @@ inline bool evaluate(const std::string& text, double& out) {
     return true;
 }
 
-}  // namespace calc
+}  

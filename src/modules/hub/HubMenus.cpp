@@ -73,7 +73,7 @@
 namespace hub {
 namespace {
 
-// I moduli con toggle runtime mantengono il messaggio esplicativo di prima.
+
 std::function<void()> guarded(const char* name, const char* parent, config::Module module,
                               void (*entry)()) {
     return [name, parent, module, entry]() {
@@ -88,7 +88,7 @@ std::function<void()> guarded(const char* name, const char* parent, config::Modu
     };
 }
 
-// Breadcrumb dei menu radice dei moduli aperti dal hub.
+
 class RootScope {
 public:
     explicit RootScope(const char* label) { MenuManager::setRootContext(label); }
@@ -97,7 +97,7 @@ public:
 
 constexpr const char* kHubHint = "ESC=indietro  ;.=nav  ENTER=apri";
 
-}  // namespace
+}  
 
 void networkMenu() {
     MenuManager menu("Rete", "Menu principale");
@@ -214,4 +214,4 @@ void gamesEntry() {
 #endif
 }
 
-}  // namespace hub
+}  

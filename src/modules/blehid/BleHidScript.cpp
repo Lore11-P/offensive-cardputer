@@ -28,7 +28,7 @@ constexpr uint32_t kKeyHoldMs = 6;
 constexpr uint32_t kPollSliceMs = 10;
 constexpr uint32_t kDrawIntervalMs = 90;
 
-// Modificatori nel formato del report HID.
+
 constexpr uint8_t kModCtrl = 0x01;
 constexpr uint8_t kModShift = 0x02;
 constexpr uint8_t kModAlt = 0x04;
@@ -72,7 +72,7 @@ struct Action {
     ActionType type = ActionType::None;
     uint32_t arg = 0;
     std::string text;
-    uint8_t key = 0;  // ASCII oppure blehid::Special
+    uint8_t key = 0;  
     uint8_t mods = 0;
 
     void reset() {
@@ -228,7 +228,7 @@ bool pollAbort(RunContext& ctx) {
         return true;
     }
     if (hid::reportDrops() != ctx.dropsAtStart) {
-        // La coda host non regge: fermarsi e dirlo, non fingere l'invio.
+        
         ctx.flow = true;
         ctx.aborted = true;
         return true;
@@ -252,7 +252,7 @@ bool waitPollable(uint32_t ms, RunContext& ctx) {
     return !pollAbort(ctx);
 }
 
-// Testo con escape \n \t \\ e UTF-8: ogni carattere e' interrompibile.
+
 uint32_t typeText(const std::string& text, RunContext& ctx) {
     uint32_t sent = 0;
     for (size_t i = 0; i < text.size();) {
@@ -420,8 +420,8 @@ bool parseLine(const std::string& line, Action& out) {
             uint8_t key = 0;
             if (token.size() == 1) {
                 unsigned char c = static_cast<unsigned char>(token[0]);
-                // Ducky: CTRL C / GUI R non aggiungono Shift. Il caso
-                // maiuscolo del token non deve diventare un tasto Shift.
+                
+                
                 if (c >= 'A' && c <= 'Z') {
                     c = static_cast<unsigned char>(c - 'A' + 'a');
                 }
@@ -450,7 +450,7 @@ bool parseLine(const std::string& line, Action& out) {
     return false;
 }
 
-// Self-check del parser: CTRL C / GUI R non devono aggiungere Shift.
+
 bool parserSanity() {
     Action action;
     if (!parseLine("CTRL C", action) || action.type != ActionType::Chord ||
@@ -501,7 +501,7 @@ void drawRunScreen(const std::string& name, uint32_t line, uint32_t total,
     display::push();
 }
 
-}  // namespace
+}  
 
 std::vector<std::string> listScripts(bool& preferSd) {
     preferSd = true;
@@ -531,7 +531,7 @@ ScriptResult runScript(const std::string& path, const std::string& name,
         return result;
     }
 
-    // Primo passaggio: conteggio righe con lo stesso limite dell'esecuzione.
+    
     bool capped = false;
     Line line;
     while (result.total < kMaxLines && readLine(file, line)) {
@@ -651,6 +651,6 @@ ScriptResult runScript(const std::string& path, const std::string& name,
     return result;
 }
 
-}  // namespace blehid
+}  
 
-#endif  // ENABLE_MODULE_BLEHID
+#endif  

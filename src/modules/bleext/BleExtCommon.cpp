@@ -23,8 +23,8 @@ portMUX_TYPE g_tableMux = portMUX_INITIALIZER_UNLOCKED;
 
 volatile AdvertHandler g_handler = nullptr;
 
-// Lettura diretta delle strutture AD: evita le std::string allocate da
-// getName()/getManufacturerData() nel callback del controller.
+
+
 void buildRecord(NimBLEAdvertisedDevice* device, AdvertRecord& record) {
   record = AdvertRecord{};
 
@@ -42,7 +42,7 @@ void buildRecord(NimBLEAdvertisedDevice* device, AdvertRecord& record) {
   record.connectable = device->isConnectable();
 
   const size_t length = device->getPayloadLength();
-  // Lunghezza dichiarata (per la telemetria "troncati"), copia max 31 byte.
+  
   record.payloadLen = static_cast<uint8_t>(std::min<size_t>(length, 255));
   const uint8_t* payload = (length > 0) ? device->getPayload() : nullptr;
   if (payload == nullptr) {
@@ -55,7 +55,7 @@ void buildRecord(NimBLEAdvertisedDevice* device, AdvertRecord& record) {
   while (i + 1 < length) {
     const uint8_t fieldLen = payload[i];
     if (fieldLen == 0) {
-      ++i;  // riempimento
+      ++i;  
       continue;
     }
     if (i + 1 + fieldLen > length) {
@@ -78,7 +78,7 @@ void buildRecord(NimBLEAdvertisedDevice* device, AdvertRecord& record) {
       record.hasName = nameLen > 0;
     } else if (type == 0xFF && dataLen >= 2) {
       record.companyId = static_cast<uint16_t>(data[0] | (data[1] << 8));
-      // Bastano i primi 4 byte per AirTag/FindMy; il record e' x64.
+      
       record.manufacturerLen =
           static_cast<uint8_t>(std::min<size_t>(dataLen, sizeof(record.manufacturer)));
       std::memcpy(record.manufacturer, data, record.manufacturerLen);
@@ -89,7 +89,7 @@ void buildRecord(NimBLEAdvertisedDevice* device, AdvertRecord& record) {
       for (uint8_t k = 0; k + 1 < dataLen; k += 2) {
         const uint16_t uuid16 =
             static_cast<uint16_t>(data[k] | (data[k + 1] << 8));
-        if (uuid16 == 0x1101) {  // Serial Port Profile
+        if (uuid16 == 0x1101) {  
           record.hasSppUuid = true;
         }
       }
@@ -117,7 +117,7 @@ public:
   }
 };
 
-// Oggetto statico, mai sullo stack: lo scanner globale conserva il puntatore.
+
 ExtScanCallbacks g_callbacks;
 
 DeviceSummary summarize(const AdvertRecord& record) {
@@ -144,9 +144,9 @@ char lowerAscii(char c) {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
 }
 
-}  // namespace
+}  
 
-// Definito qui perche' tutte le schermate BLE+ lo usano a turno.
+
 DeviceSummary g_deviceRows[kMaxDevices];
 
 void ensureBle() {
@@ -274,12 +274,12 @@ void configureScan(NimBLEScan* scan, bool active) {
   if (scan == nullptr) {
     return;
   }
-  scan->stop();  // eventuale finestra precedente rimasta appesa
+  scan->stop();  
   scan->setAdvertisedDeviceCallbacks(scanCallbacks(), true);
   scan->setActiveScan(active);
   scan->setInterval(100);
   scan->setWindow(active ? 99 : 100);
-  // La lista e' gestita da noi: lo stack non trattiene risultati.
+  
   scan->setMaxResults(0);
 }
 
@@ -329,7 +329,7 @@ navigation::EventData runScanWindow(NimBLEScan* scan, uint32_t durationMs,
     scan->stop();
   }
   if (!scan->isScanning()) {
-    // Evita un ciclo stretto se lo stack rifiuta di ripartire.
+    
     delay(20);
   }
   return relevant;
@@ -385,15 +385,15 @@ bool containsNoCase(const char* haystack, const char* needle) {
 uint8_t advEventToPdu(uint8_t eventType) {
   switch (eventType) {
     case 0:
-      return 0;  // ADV_IND
+      return 0;  
     case 1:
-      return 1;  // ADV_DIRECT_IND
+      return 1;  
     case 2:
-      return 3;  // HCI ADV_SCAN_IND -> PDU ADV_SCAN_IND
+      return 3;  
     case 3:
-      return 2;  // HCI ADV_NONCONN_IND -> PDU ADV_NONCONN_IND
+      return 2;  
     case 4:
-      return 4;  // SCAN_RSP
+      return 4;  
     default:
       return 0;
   }
@@ -530,6 +530,6 @@ int chooseList(const std::string& title, const std::string& parent,
   }
 }
 
-}  // namespace bleext
+}  
 
-#endif  // ENABLE_MODULE_BLEEXT
+#endif  

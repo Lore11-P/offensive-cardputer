@@ -25,14 +25,14 @@
 #include "orbit_settings/Settings.h"
 #include "services/gap/ble_svc_gap.h"
 
-// Port della chat BLE 2.x: stesso protocollo su advertising manufacturer
-// (company ID 0xFFFF, magic 0xC8/0xC9), stessa cifratura AES-128-CBC con
-// chiave/IV derivati da SHA-256 dei nickname. Nessun GATT, nessun pairing.
-//
-// Nota: il nickname 2.x veniva da config::chatNickname(); qui e' fisso
-// ("ORBIT") perche' la configurazione non e' ancora portata. Il nome deve
-// restare lungo al massimo kNickLen: il layout del pacchetto dipende da
-// quella lunghezza.
+
+
+
+
+
+
+
+
 
 namespace orbit_chat {
 namespace {
@@ -40,27 +40,27 @@ namespace {
 constexpr uint8_t kMagicMessage = 0xC8;
 constexpr uint8_t kMagicControl = 0xC9;
 constexpr uint16_t kCompanyId = 0xFFFF;
-constexpr size_t kNickLen = 6;  // = config::kChatNicknameMax del firmware 2.x
+constexpr size_t kNickLen = 6;  
 constexpr size_t kTagLen = 2;
 constexpr size_t kCipherLen = 16;
 constexpr size_t kTextLen = 15;
 constexpr size_t kMessageAppLen = 1 + kNickLen + kTagLen + 2 + kCipherLen;
-constexpr size_t kPacketLen = 2 + kMessageAppLen;  // 29 byte
-// AD legacy: [len][0xFF][company_id][payload] = 1 + 1 + 29 = 31 byte.
+constexpr size_t kPacketLen = 2 + kMessageAppLen;  
+
 constexpr size_t kAdvLen = kPacketLen + 2;
 constexpr size_t kHistoryMax = 8;
 constexpr uint32_t kPeerTimeoutMs = 15000;
 constexpr uint32_t kPresenceIntervalMs = 5000;
 constexpr uint32_t kNotifyDurationMs = 4000;
 constexpr uint32_t kControlHoldMs = 600;
-constexpr uint16_t kAdvInterval = 160;  // 100 ms (unita' da 0,625 ms)
-constexpr uint16_t kScanUnit = 80;      // 50 ms (unita' da 0,625 ms)
+constexpr uint16_t kAdvInterval = 160;  
+constexpr uint16_t kScanUnit = 80;      
 constexpr uint8_t kControlQuery = 1;
 constexpr uint8_t kControlResponse = 2;
 constexpr uint8_t kControlPresence = 3;
 
-// Il layout deve restare quello del 2.x: 29 byte di manufacturer value in un
-// unico AD structure da 31 byte (massimo legacy).
+
+
 static_assert(kNickLen == 6, "nickname chat: layout 2.x da 6 byte");
 static_assert(kPacketLen == 29, "pacchetto chat: layout 2.x da 29 byte");
 static_assert(kAdvLen == 31, "advertising legacy: massimo 31 byte");
@@ -90,7 +90,7 @@ struct CounterEntry {
     bool used = false;
 };
 
-// Array fissi: i callback NimBLE girano nel task host e non devono allocare.
+
 ChatMessage g_messages[kHistoryMax];
 size_t g_messageStart = 0;
 size_t g_messageCount = 0;
@@ -110,16 +110,16 @@ uint32_t g_notifyUntil = 0;
 char g_notifyName[kNickLen + 1] = {};
 uint32_t g_nextPresenceAt = 0;
 
-// Stato dello stack NimBLE. g_hostInited copre init e deinit: nessun percorso
-// chiama nimble_port_init due volte senza un deinit riuscito.
+
+
 bool g_hostInited = false;
 volatile bool g_synced = false;
 uint8_t g_ownAddrType = BLE_OWN_ADDR_PUBLIC;
 
 int gapEvent(struct ble_gap_event* event, void* arg);
 
-// Copia troncata su buffer fisso: nessuna allocazione, usabile dentro le
-// sezioni critiche (interrupt disabilitati).
+
+
 void copyFixed(char* out, size_t cap, const char* text) {
     if (out == nullptr || cap == 0) {
         return;
@@ -146,7 +146,7 @@ void sha256Of(const char* value, uint8_t out[32]) {
     sha256Of(reinterpret_cast<const uint8_t*>(value), std::strlen(value), out);
 }
 
-// Canonicalizzazione su buffer fisso: printable + trimRight + minuscolo.
+
 void canonicalInto(const char* value, char out[kNickLen + 1]) {
     size_t len = std::strlen(value);
     while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\0')) {
@@ -177,9 +177,9 @@ void keyMaterial(const char* sender, const char* recipient,
     std::snprintf(out, kMaterialMax, "%s%c%s", a, 0x1F, b);
 }
 
-// shortcut: la chiave AES e' solo SHA-256 dei due nickname, senza segreto
-// condiviso ne' ECDH/pairing: chi conosce i nickname puo' decifrare. Per una
-// riservatezza reale serve uno scambio X25519 con fingerprint verificato.
+
+
+
 void deriveKey(const char* sender, const char* recipient, uint8_t key[32]) {
     char material[kMaterialMax];
     keyMaterial(sender, recipient, material);
@@ -350,7 +350,7 @@ bool parseControlPacket(const uint8_t* raw, size_t len, uint8_t& type,
             type == kControlPresence);
 }
 
-// Estrae il manufacturer data (AD type 0xFF) dal payload grezzo.
+
 bool readManufacturerData(const uint8_t* payload, size_t len, uint8_t* out,
                           size_t cap, size_t& outLen) {
     size_t pos = 0;
@@ -396,8 +396,8 @@ bool buildMessagePacket(const char* text, const char* recipient,
     return true;
 }
 
-// Il firmware 2.x allocava kPacketLen byte anche per i control packet: i
-// campi oltre queryId restano a zero e il pacchetto in aria e' lungo 29 byte.
+
+
 void buildControlPacket(uint8_t type, const char* name, uint32_t queryId,
                         uint8_t out[kPacketLen]) {
     std::memset(out, 0, kPacketLen);
@@ -456,7 +456,7 @@ bool sameAddress(const uint8_t a[6], const uint8_t b[6]) {
     return std::memcmp(a, b, 6) == 0;
 }
 
-// true se l'indirizzo non era stato visto negli ultimi kPeerTimeoutMs.
+
 bool touchPeerLocked(const uint8_t address[6], uint32_t now) {
     int freeSlot = -1;
     int oldestSlot = -1;
@@ -505,8 +505,8 @@ bool canonicalEquals(const char* a, const char* b) {
 void handleControlPacket(uint8_t type, const char* name, uint32_t queryId,
                          const uint8_t address[6]) {
     if (type == kControlQuery) {
-        // Risposta solo con la chat aperta: fuori dalla chat il device non
-        // annuncia il proprio nickname.
+        
+        
         if (g_chatActive && canonicalEquals(name, g_selfNick)) {
             portENTER_CRITICAL(&g_lock);
             copyFixed(g_controlResponseName, sizeof(g_controlResponseName),
@@ -536,9 +536,9 @@ void handleControlPacket(uint8_t type, const char* name, uint32_t queryId,
         return;
     }
 
-    // kControlResponse: il 2.x lo usava per la verifica di disponibilita' del
-    // nickname. Qui il nickname e' fisso, quindi non c'e' una query locale da
-    // soddisfare e la risposta viene ignorata.
+    
+    
+    
 }
 
 void publishPendingControl() {
@@ -579,7 +579,7 @@ void pushMessageLocked(const char* sender, const char* text, bool mine) {
     g_dirty = true;
 }
 
-// true se la coppia indirizzo/contatore e' nuova (non un duplicato).
+
 bool noteCounterLocked(const uint8_t address[6], uint16_t counter) {
     int freeSlot = -1;
     for (int i = 0; i < static_cast<int>(kMaxCounters); ++i) {
@@ -687,8 +687,8 @@ void handleAdvertisement(const struct ble_gap_disc_desc* desc) {
     portEXIT_CRITICAL(&g_lock);
 
     if (added) {
-        // Solo metadati: il contenuto dei messaggi non deve finire sul
-        // seriale USB (log persistenti / acquisibili da terzi).
+        
+        
         logger::info("Chat BLE: messaggio ricevuto, %u byte, ctr=%u",
                      static_cast<unsigned>(std::strlen(text)),
                      static_cast<unsigned>(counter));
@@ -703,7 +703,7 @@ bool startScan() {
     params.itvl = kScanUnit;
     params.window = kScanUnit;
     params.passive = 1;
-    params.filter_duplicates = 0;  // come wantDuplicates=true del 2.x
+    params.filter_duplicates = 0;  
     const int rc = ble_gap_disc(g_ownAddrType, BLE_HS_FOREVER, &params,
                                 gapEvent, nullptr);
     if (rc != 0 && rc != BLE_HS_EALREADY) {
@@ -720,8 +720,8 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             handleAdvertisement(&event->disc);
             return 0;
         case BLE_GAP_EVENT_DISC_COMPLETE:
-            // Con BLE_HS_FOREVER non dovrebbe accadere; se il controller
-            // interrompe la scansione la riavviamo finche' la chat e' aperta.
+            
+            
             if (g_chatActive) {
                 startScan();
             }
@@ -747,7 +747,7 @@ void onSync() {
         logger::error("Chat BLE: tipo indirizzo BLE, rc=%d", rc);
         return;
     }
-    // Stesso indirizzo pubblico usato dal 2.x per scartare i propri pacchetti.
+    
     std::memset(g_selfAddr, 0, sizeof(g_selfAddr));
     if (ble_hs_id_copy_addr(BLE_ADDR_PUBLIC, g_selfAddr, nullptr) != 0) {
         logger::warn("Chat BLE: indirizzo pubblico non leggibile");
@@ -774,9 +774,9 @@ bool ensureBle() {
         return waitSynced(1000);
     }
 
-    // nimble_port_init() inizializza e abilita il controller una sola volta
-    // (equivale a esp_nimble_hci_and_controller_init); non chiamare qui
-    // esp_bt_controller_enable.
+    
+    
+    
     const esp_err_t err = nimble_port_init();
     if (err != ESP_OK) {
         logger::error("Chat BLE: nimble_port_init rc=%d", err);
@@ -806,9 +806,9 @@ void stopBle() {
     }
 
     g_chatActive = false;
-    // Se il sync non e' mai avvenuto le API GAP non sono utilizzabili.
+    
     if (g_synced) {
-        // Ritornano EALREADY se la procedura non e' attiva: ignorato.
+        
         ble_gap_disc_cancel();
         ble_gap_adv_stop();
     }
@@ -823,8 +823,8 @@ void stopBle() {
             g_hostInited = false;
         }
     } else {
-        // Fallimento raro (host in stato inconsistente): non deinizializzare
-        // a forza mentre il task host potrebbe essere ancora vivo.
+        
+        
         logger::error("Chat BLE: nimble_port_stop rc=%d", rc);
     }
 
@@ -846,8 +846,8 @@ void textFormat(int x, int y, uint16_t color, uint8_t font, const char* fmt,
 void drawChat() {
     g_dirty = false;
 
-    // Snapshot sotto lock: il disegno non tocca lo stato condiviso col task
-    // NimBLE.
+    
+    
     static ChatMessage messages[kHistoryMax];
     size_t messageCount = 0;
     size_t peers = 0;
@@ -931,8 +931,8 @@ void drawEditor(const char* title, const char* parent, const char* buffer) {
     display::push();
 }
 
-// Editor testuale minimale: sostituisce textinput del 2.x (non portato).
-// Restituisce true solo se l'utente conferma con ENTER.
+
+
 bool editText(const char* title, const char* parent, const char* initial,
               size_t maxLen, char* out, size_t outCap) {
     char buffer[kTextLen + 1] = {};
@@ -954,13 +954,13 @@ bool editText(const char* title, const char* parent, const char* initial,
             if (navigation::backspacePressed() && len > 0) {
                 buffer[--len] = '\0';
             } else if (!navigation::backspacePressed()) {
-                return false;  // ESC/backtick
+                return false;  
             }
         } else if (event.type == navigation::Event::Text && len < maxLen) {
             buffer[len++] = event.ch;
             buffer[len] = '\0';
         } else if (len < maxLen) {
-            // Le frecce sono caratteri fisici sulla Cardputer.
+            
             char c = 0;
             if (event.type == navigation::Event::Up) {
                 c = ';';
@@ -991,7 +991,7 @@ void composeMessage() {
         return;
     }
 
-    // Il messaggio compare nella chat solo se e' stato realmente trasmesso.
+    
     if (!publishMessage(text, g_selfRecipient)) {
         ui::message("Chat BLE",
                     {"!Invio non riuscito.", "Messaggio non aggiunto."},
@@ -1011,7 +1011,7 @@ void editRecipient() {
         ui::message("Destinatario chat", {"!Destinatario non valido."}, "Chat");
         return;
     }
-    // Solo RAM: la configurazione persistente non e' ancora portata.
+    
     copyFixed(g_selfRecipient, sizeof(g_selfRecipient), value);
     char line[32];
     std::snprintf(line, sizeof(line), ">A: %s", g_selfRecipient);
@@ -1061,8 +1061,8 @@ void runChat() {
     portEXIT_CRITICAL(&g_lock);
     g_dirty = true;
 
-    // La scansione non parte finche' l'host non e' sincronizzato: ensureBle()
-    // lo ha gia' garantito.
+    
+    
     if (!startScan()) {
         ui::message("Chat BLE",
                     {"!Scansione BLE non avviata.",
@@ -1110,14 +1110,14 @@ void runChat() {
     g_controlResponsePending = false;
     portEXIT_CRITICAL(&g_lock);
 
-    // Deinit completo: il task host NimBLE e il controller BT liberano la
-    // memoria prima di tornare al menu (e ai giochi Wren).
+    
+    
     stopBle();
     navigation::waitRelease();
     logger::info("Chat BLE: chiusa");
 }
 
-}  // namespace
+}  
 
 void shutdown() { stopBle(); }
 
@@ -1140,8 +1140,8 @@ void runMenu() {
     menu.setHint("ESC=indietro  ;.=nav  ENTER=apri");
     menu.run(true);
 
-    // Rete di sicurezza: qualunque uscita dal menu lascia il BT spento.
+    
     shutdown();
 }
 
-}  // namespace orbit_chat
+}  

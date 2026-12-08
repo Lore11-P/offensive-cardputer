@@ -18,17 +18,17 @@ namespace badusb {
 namespace hid {
 namespace {
 
-// Unica istanza della tastiera. Il costruttore registra l'interfaccia HID
-// presso TinyUSB e con ARDUINO_USB_CDC_ON_BOOT=1 il core chiama USB.begin()
-// prima di setup(): la registrazione deve quindi avvenire durante
-// l'inizializzazione statica. Un oggetto locale arriverebbe troppo tardi e
-// l'interfaccia HID non comparirebbe nel descriptor USB.
+
+
+
+
+
 USBHIDKeyboard g_keyboard;
 
 bool g_begun = false;
 
-// Converte i codici del modulo nei codici attesi da USBHIDKeyboard. ASCII
-// invariato; i tasti speciali diventano KEY_* letti da USBHIDKeyboard.h.
+
+
 uint8_t usbCode(uint8_t code) {
     if (code < 0x80) {
         return code;
@@ -101,7 +101,7 @@ uint8_t usbCode(uint8_t code) {
     }
 }
 
-}  // namespace
+}  
 
 bool begin() {
     if (g_begun) {
@@ -109,8 +109,8 @@ bool begin() {
     }
     const bool started = USB.begin();
     g_keyboard.begin();
-    // Segna l'inizializzazione solo se e' riuscita: cosi' un tentativo fallito
-    // non blocca tutti quelli successivi.
+    
+    
     g_begun = started;
     logger::info("BadUSB: USB HID inizializzato (%s)", started ? "ok" : "errore");
     return started;
@@ -145,7 +145,7 @@ bool tap(uint8_t code, uint32_t holdMs) {
     return down && up;
 }
 
-}  // namespace hid
-}  // namespace badusb
+}  
+}  
 
-#endif  // ENABLE_MODULE_BADUSB
+#endif  

@@ -39,7 +39,7 @@ constexpr const char* kTotpPath = "/tools/totp.txt";
 constexpr const char* kQrBmpPath = "/tools/qr.bmp";
 constexpr const char* kTimezone = "CET-1CEST,M3.5.0,M10.5.0/3";
 
-// 2023-11-14: qualunque epoch piu' piccolo significa orologio non impostato.
+
 constexpr time_t kEpochValid = 1700000000;
 constexpr size_t kNotesMax = 1024;
 constexpr size_t kCalendarMax = 8192;
@@ -59,7 +59,7 @@ const char* const kMonths[] = {"GENNAIO", "FEBBRAIO", "MARZO",    "APRILE",
                                "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"};
 const char* const kMonthsShort[] = {"gen", "feb", "mar", "apr", "mag", "giu",
                                     "lug", "ago", "set", "ott", "nov", "dic"};
-// Lunedi = 0.
+
 const char* const kDaysShort[] = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
 
 void ensureTimezone() {
@@ -106,9 +106,9 @@ std::string shorten(const std::string& text, size_t maxChars) {
     return text.substr(0, maxChars - 1) + "~";
 }
 
-// Il font pixel copre solo ASCII 0x20-0x7F: le lettere accentate UTF-8
-// provenienti dai file vengono mostrate con l'equivalente senza accento
-// (il file resta invariato). Le sequenze non gestite diventano '?'.
+
+
+
 std::string displayAscii(const std::string& text) {
     std::string out;
     out.reserve(text.size());
@@ -206,7 +206,7 @@ int daysInMonth(int year, int month) {
     return kDays[month - 1];
 }
 
-// 0 = lunedi. Zeller semplificato, valido per gli anni del calendario.
+
 int weekdayMonday(int year, int month, int day) {
     static const int kMonthOffset[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
     if (month < 3) {
@@ -289,10 +289,10 @@ std::string backupPath(const char* path) {
     return std::string(path) + ".bak";
 }
 
-// Scrittura verificata: storage::writeText e' gia' atomico, ma qui si rilegge
-// il file prima di considerarlo salvato. Il .bak si rimuove solo quando il
-// contenuto precedente e' stato letto per intero (dropBackup): un errore di
-// lettura non deve distruggere l'ultima copia buona.
+
+
+
+
 bool writeFileVerified(const char* path, const std::string& data, size_t maxBytes,
                        bool dropBackup = false) {
     if (!storage::writeText(path, data, true)) {
@@ -311,9 +311,9 @@ bool writeFileVerified(const char* path, const std::string& data, size_t maxByte
     return true;
 }
 
-// Se il rename finale di writeAtomic e' stato interrotto, il file principale
-// puo' mancare e restare solo il .bak: lo si ripristina e verifica.
-// true = file principale presente o recuperato; false = recupero fallito.
+
+
+
 bool recoverBackup(const char* path, size_t maxBytes) {
     if (storage::exists(path, true)) {
         return true;
@@ -329,9 +329,9 @@ bool recoverBackup(const char* path, size_t maxBytes) {
     return writeFileVerified(path, data, maxBytes);
 }
 
-// Aggiunge una riga a un file di testo preservando il contenuto esistente.
-// Se il file esiste ma non e' leggibile per intero non si appende nulla:
-// scrivere ora sostituirebbe i dati vecchi con la sola riga nuova.
+
+
+
 bool appendLine(const char* path, const std::string& line, size_t maxBytes) {
     if (!ensureToolsDir()) {
         return false;
@@ -355,13 +355,13 @@ bool appendLine(const char* path, const std::string& line, size_t maxBytes) {
     return writeFileVerified(path, data, maxBytes, exists);
 }
 
-// ---------------------------------------------------------------------------
-// Orologio
-// ---------------------------------------------------------------------------
+
+
+
 
 enum class NtpResult { Ok, Cancelled, Failed };
 
-// Spegne sempre Wi-Fi e SNTP, anche su uscite anticipate o errori.
+
 struct NtpCleanup {
     ~NtpCleanup() {
         wifisetup::disconnect();
@@ -375,8 +375,8 @@ NtpResult syncNtp(const std::string& parent) {
         return NtpResult::Failed;
     }
     configTzTime(kTimezone, "pool.ntp.org", "time.cloudflare.com");
-    // Forza un nuovo ciclo: senza reset una sincronizzazione precedente
-    // farebbe uscire subito dalla schermata.
+    
+    
     sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
 
     navigation::waitRelease();
@@ -503,7 +503,7 @@ void manualTimeScreen() {
         ui::message("Data e ora", {"!Data o ora non valida."}, "Orologio");
         return;
     }
-    // Stesso limite di validita' usato da NTP: niente date "valide" a meta'.
+    
     if (stamp < kEpochValid) {
         ui::message("Data e ora", {"!Data troppo vecchia.", "Minimo 15/11/2023."},
                     "Orologio");
@@ -528,8 +528,8 @@ void clockScreen() {
     ensureTimezone();
     powertimer::Hold hold;
     navigation::waitRelease();
-    // All'apertura, se l'ora non e' valida prova subito NTP; l'annullamento
-    // esplicito dell'utente non apre un messaggio modale.
+    
+    
     if (!timeValid(time(nullptr))) {
         reportNtpResult(syncNtp("Orologio"), false);
     }
@@ -555,16 +555,16 @@ void clockScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Calendario
-// ---------------------------------------------------------------------------
+
+
+
 
 struct CalEvent {
     int date = 0;
     std::string text;
 };
 
-// false = file presente ma illeggibile (diverso da cartella vuota).
+
 bool loadCalendar(std::vector<CalEvent>& events) {
     events.clear();
     std::string data;
@@ -819,12 +819,12 @@ void calendarScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Note
-// ---------------------------------------------------------------------------
 
-// Una riga visiva alla volta: niente vettore di stringhe ricostruito a ogni
-// frame (il framebuffer viene ridisegnato spesso).
+
+
+
+
+
 template <typename Callback>
 void forEachNoteLine(const std::string& note, Callback callback) {
     std::string line;
@@ -890,8 +890,8 @@ void drawNotes(const std::string& note, NoteSaveState state) {
 }
 
 bool saveNotes(const std::string& note) {
-    // Il chiamante entra nell'editor solo dopo aver letto la nota esistente
-    // per intero, quindi il .bak puo' essere sostituito.
+    
+    
     return ensureToolsDir() && writeFileVerified(kNotesPath, note, kNotesMax, true);
 }
 
@@ -1019,9 +1019,9 @@ void notesScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Calcolatrice
-// ---------------------------------------------------------------------------
+
+
+
 
 bool isCalculatorChar(char c) {
     return (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '*' || c == '/' ||
@@ -1142,16 +1142,16 @@ void calculatorScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// QR
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawQr(QRCode& qr) {
     display::clear();
     display::header("QR code", "Utility");
 
     const int modules = qr.size;
-    const int size = modules + 8;  // quiet zone di 4 moduli per lato
+    const int size = modules + 8;  
     int scale = 100 / size;
     scale = std::max(2, std::min(3, scale));
     const int total = size * scale;
@@ -1180,9 +1180,9 @@ void qrScreen() {
         return;
     }
 
-    // La libreria ricmoo/QRCode non rifiuta un testo troppo lungo (scrive
-    // oltre il buffer della versione): la capacita' va scelta qui. Valori in
-    // byte con ECC_LOW per le versioni 1..6.
+    
+    
+    
     constexpr size_t kByteCapacity[] = {17, 32, 53, 78, 106, 134};
     int version = 0;
     for (int v = 1; v <= 6; ++v) {
@@ -1196,8 +1196,8 @@ void qrScreen() {
         return;
     }
 
-    // qrcode_getBufferSize(6) = ((41*41)+7)/8 = 211 byte (41 moduli, v6).
-    // Il buffer e' statico: nessuna allocazione, niente PSRAM.
+    
+    
     static uint8_t modules[((41 * 41) + 7) / 8];
     QRCode qr;
     if (qrcode_initText(&qr, modules, static_cast<uint8_t>(version), ECC_LOW,
@@ -1237,9 +1237,9 @@ void qrScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// TOTP
-// ---------------------------------------------------------------------------
+
+
+
 
 struct TotpSecret {
     std::string name;
@@ -1305,7 +1305,7 @@ bool hotpCode(const TotpSecret& secret, uint64_t counter, uint32_t& code) {
     return true;
 }
 
-// false = file presente ma illeggibile (diverso da file assente/vuoto).
+
 bool loadTotp(std::vector<TotpSecret>& secrets) {
     secrets.clear();
     std::string data;
@@ -1339,8 +1339,8 @@ bool loadTotp(std::vector<TotpSecret>& secrets) {
         if (secret.name.size() > kTotpNameMax) {
             secret.name.resize(kTotpNameMax);
         }
-        // Un segreto piu' lungo del campo di input viene scartato, non
-        // troncato: un troncamento produrrebbe codici sbagliati.
+        
+        
         if (secret.source.size() > kTotpSecretMax) {
             continue;
         }
@@ -1524,7 +1524,7 @@ void totpScreen() {
     }
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     ensureTimezone();
@@ -1540,6 +1540,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace tools
+}  
 
-#endif  // ENABLE_MODULE_TOOLS
+#endif  

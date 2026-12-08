@@ -36,7 +36,7 @@ struct ProbeSlot {
     uint8_t ssid[33];
 };
 
-// Anello scritto dal task WiFi e svuotato dal loop principale.
+
 ProbeSlot g_probes[4];
 volatile uint8_t g_probeHead = 0;
 volatile uint8_t g_probeTail = 0;
@@ -80,8 +80,8 @@ bool loadListFile() {
     return g_ssidCount > 0;
 }
 
-// Allinea il canale dell'AP a quello della prima rete della lista, se visibile:
-// i probe arrivano solo sul canale su cui ascolta la radio.
+
+
 void alignChannel() {
     if (g_ssidCount == 0) {
         return;
@@ -121,11 +121,11 @@ void probeCallback(void* buf, wifi_promiscuous_pkt_type_t) {
     if (payload == nullptr || length < 26) {
         return;
     }
-    length -= 4;  // FCS incluso in sig_len
-    if ((payload[0] & 0xFC) != 0x40) {  // management, probe request
+    length -= 4;  
+    if ((payload[0] & 0xFC) != 0x40) {  
         return;
     }
-    int offset = 24 + ((payload[1] & 0x80) ? 4 : 0);  // HT control
+    int offset = 24 + ((payload[1] & 0x80) ? 4 : 0);  
     const uint8_t* ssid = nullptr;
     uint8_t ssidLength = 0;
     while (offset + 2 <= length) {
@@ -163,7 +163,7 @@ bool sendProbeResponse(const uint8_t* destination, const uint8_t* ssid,
                        uint8_t ssidLength) {
     uint8_t frame[96];
     memset(frame, 0, sizeof(frame));
-    frame[0] = 0x50;  // probe response
+    frame[0] = 0x50;  
     frame[1] = 0x00;
     memcpy(frame + 4, destination, 6);
     memcpy(frame + 10, g_bssid, 6);
@@ -171,9 +171,9 @@ bool sendProbeResponse(const uint8_t* destination, const uint8_t* ssid,
     const uint16_t sequence = g_sequence++ & 0x0FFF;
     frame[22] = static_cast<uint8_t>((sequence << 4) & 0xFF);
     frame[23] = static_cast<uint8_t>(sequence >> 4);
-    // timestamp 8 byte a zero
-    frame[32] = 0x64;  // beacon interval 100 TU
-    frame[34] = 0x21;  // capability: ESS | short preamble | short slot
+    
+    frame[32] = 0x64;  
+    frame[34] = 0x21;  
     frame[35] = 0x04;
     size_t offset = 36;
     frame[offset++] = 0;
@@ -192,7 +192,7 @@ bool sendProbeResponse(const uint8_t* destination, const uint8_t* ssid,
     esp_err_t error =
         esp_wifi_80211_tx(WIFI_IF_AP, frame, static_cast<int>(offset), false);
     if (error != ESP_OK) {
-        // Dopo l'associazione il driver richiede la sequenza gestita da lui.
+        
         error = esp_wifi_80211_tx(WIFI_IF_AP, frame, static_cast<int>(offset), true);
     }
     return error == ESP_OK;
@@ -213,7 +213,7 @@ void answerProbes() {
             break;
         }
         if (slot.length == 0) {
-            // Probe wildcard: si usa l'SSID dell'AP.
+            
             const std::string& apSsid = g_ssids[0];
             if (sendProbeResponse(slot.mac,
                                   reinterpret_cast<const uint8_t*>(apSsid.data()),
@@ -261,7 +261,7 @@ void drawKarma(const std::string& ip) {
     display::push();
 }
 
-}  // namespace
+}  
 
 void runKarma() {
     if (!ui::legalWarning("Karma AP",
@@ -345,6 +345,6 @@ void runKarma() {
                  static_cast<unsigned>(g_responses), static_cast<unsigned>(g_txFail));
 }
 
-}  // namespace wifiext
+}  
 
-#endif  // ENABLE_MODULE_WIFIEXT && ENABLE_OFFENSIVE
+#endif  

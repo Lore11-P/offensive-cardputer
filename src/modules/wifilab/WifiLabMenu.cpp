@@ -1,6 +1,6 @@
-// WiFi Lab: PMKID hunt attivo, client monitor, whitelist e spettro 2.4 GHz.
-// Tutte le trasmissioni passano da ui::legalWarning e sono compilate solo con
-// ENABLE_OFFENSIVE=1. La radio viene sempre fermata e spenta all'uscita.
+
+
+
 #include "WifiLabMenu.h"
 
 #include <Arduino.h>
@@ -40,9 +40,9 @@ constexpr int kWaterfallRows = 16;
 constexpr const char* kWhitePath = netguard::kPath;
 constexpr const char* kPmkidDir = "/wifilab/pmkid";
 
-// ---------------------------------------------------------------------------
-// Utility testo / MAC
-// ---------------------------------------------------------------------------
+
+
+
 
 std::string shorten(const std::string& text, size_t maxLen) {
     if (text.size() <= maxLen) {
@@ -71,7 +71,7 @@ bool sameMac(const uint8_t a[6], const uint8_t b[6]) {
     return std::memcmp(a, b, 6) == 0;
 }
 
-// Un BSSID valido è unicast e non tutto zero.
+
 bool validBssid(const uint8_t mac[6]) {
     if ((mac[0] & 0x01) != 0) {
         return false;
@@ -133,7 +133,7 @@ void applyCountry() {
 void beginRadio() {
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
-    // Non forzare un disassoc se non c'e' una connessione attiva.
+    
     if (WiFi.status() == WL_CONNECTED) {
         WiFi.disconnect();
     }
@@ -151,9 +151,9 @@ void stopRadio() {
     WiFi.mode(WIFI_OFF);
 }
 
-// ---------------------------------------------------------------------------
-// AP e whitelist
-// ---------------------------------------------------------------------------
+
+
+
 
 struct ApInfo {
     uint8_t bssid[6] = {};
@@ -171,8 +171,8 @@ std::string apSsid(const ApInfo& ap) {
     return ap.ssidLen == 0 ? std::string("(nascosta)") : std::string(ap.ssid);
 }
 
-// La whitelist e' quella condivisa con WiFi Atks: una sola implementazione
-// (netguard) e stessa policy fail-closed in tutti i moduli.
+
+
 void loadWhitelist() { netguard::reload(); }
 
 bool whitelistReady() { return netguard::ready(); }
@@ -192,9 +192,9 @@ bool addWhitelistEntry(const ApInfo& ap) {
                          ap.ssidLen);
 }
 
-// ---------------------------------------------------------------------------
-// Scansione AP
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawScanScreen(const std::string& parent, uint32_t elapsed, int found) {
     display::clear();
@@ -300,9 +300,9 @@ bool scanAps(const std::string& parent, bool passive = false) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Menu di scelta generico
-// ---------------------------------------------------------------------------
+
+
+
 
 int chooseIndex(const std::string& title, const std::string& parent,
                 const std::vector<std::string>& labels,
@@ -367,9 +367,9 @@ int chooseIndex(const std::string& title, const std::string& parent,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Promiscuo: un solo callback, quattro modalita'
-// ---------------------------------------------------------------------------
+
+
+
 
 enum RxMode : uint8_t {
     RxOff = 0,
@@ -383,7 +383,7 @@ volatile uint8_t g_rxMode = RxOff;
 struct RxSlot {
     uint16_t len = 0;
     int8_t rssi = 0;
-    uint8_t kind = 0;  // 0 = data (EAPOL), 1 = beacon/probe response
+    uint8_t kind = 0;  
     uint8_t data[kRxMax] = {};
 };
 
@@ -405,8 +405,8 @@ volatile uint32_t g_obsDropped = 0;
 portMUX_TYPE g_obsMux = portMUX_INITIALIZER_UNLOCKED;
 uint8_t g_clientBssid[6] = {};
 
-// BSSID dei target PMKID: il callback copia solo i beacon di queste reti,
-// necessari a ricavare l'ESSID per una riga hc22000 valida.
+
+
 uint8_t g_rxBssids[kMaxTargets][6] = {};
 volatile uint8_t g_rxBssidCount = 0;
 
@@ -436,7 +436,7 @@ void IRAM_ATTR promiscuousCb(void* buf, wifi_promiscuous_pkt_type_t) {
     if (length < 28) {
         return;
     }
-    length = static_cast<uint16_t>(length - 4);  // sig_len include l'FCS
+    length = static_cast<uint16_t>(length - 4);  
     if (length > kRxMax) {
         length = kRxMax;
     }
@@ -446,8 +446,8 @@ void IRAM_ATTR promiscuousCb(void* buf, wifi_promiscuous_pkt_type_t) {
             return;
         }
     } else {
-        // RxPmkid: frame data (EAPOL) e beacon/probe response dei soli
-        // target, cosi' il pcap contiene anche l'ESSID.
+        
+        
         const uint8_t type = payload[0] & 0x0C;
         if (type == 0x00) {
             const uint8_t subtype = payload[0] >> 4;
@@ -467,7 +467,7 @@ void IRAM_ATTR promiscuousCb(void* buf, wifi_promiscuous_pkt_type_t) {
         } else if (type != 0x08) {
             return;
         } else {
-            // Solo EAPOL-Key: evita di riempire l'anello con dati inutili.
+            
             size_t header = 24;
             if (payload[0] & 0x80) {
                 header += 2;
@@ -628,9 +628,9 @@ private:
     bool active_ = false;
 };
 
-// ---------------------------------------------------------------------------
-// Parsing EAPOL / PMKID
-// ---------------------------------------------------------------------------
+
+
+
 
 #if ENABLE_OFFENSIVE
 
@@ -665,15 +665,15 @@ bool parseEapolFrame(const uint8_t* data, size_t len, EapolFrame& out) {
         return false;
     }
     if (fc1 & 0x40) {
-        return false;  // frame protetto: payload cifrato
+        return false;  
     }
 
     size_t header = 24;
     if (data[0] & 0x80) {
-        header += 2;  // QoS control
+        header += 2;  
     }
     if (fc1 & 0x80) {
-        header += 4;  // HT control
+        header += 4;  
     }
     if (header + 8 + 4 > len) {
         return false;
@@ -758,9 +758,9 @@ bool findPmkid(const EapolFrame& frame, uint8_t out[16]) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// PMKID Hunt
-// ---------------------------------------------------------------------------
+
+
+
 
 struct PcapGlobalHeader {
     uint32_t magic;
@@ -829,7 +829,7 @@ void randomStaMac(uint8_t mac[6], int index) {
     }
     mac[4] = static_cast<uint8_t>(b & 0xFF);
     mac[5] = static_cast<uint8_t>((b >> 8) & 0xFF);
-    mac[0] = static_cast<uint8_t>((mac[0] & 0xFC) | 0x02);  // locale
+    mac[0] = static_cast<uint8_t>((mac[0] & 0xFC) | 0x02);  
     mac[5] = static_cast<uint8_t>((mac[5] & 0xF0) | (index & 0x0F));
 }
 
@@ -861,8 +861,8 @@ bool isHexChar(char c) {
            (c >= 'A' && c <= 'F');
 }
 
-// Controllo sintattico della riga hashcat 22000 prima di scriverla:
-// WPA*01*<32 hex>*<12 hex>*<12 hex>*<ESSID hex>***\n
+
+
 bool validHc22000Line(const std::string& line) {
     const std::string prefix = "WPA*01*";
     if (line.compare(0, prefix.size(), prefix) != 0) {
@@ -913,8 +913,8 @@ bool removePmkidFile(const uint8_t bssid[6]) {
     return !storage::exists(path, true);
 }
 
-void savePmkidFile(PmkidTarget& target) {    // Un hashcat 22000 richiede l'ESSID: senza beacon/SSID non si scrive un
-    // file che sembrerebbe valido ma non sarebbe verificabile.
+void savePmkidFile(PmkidTarget& target) {    
+    
     if (!target.hasPmkid || target.ap.ssidLen == 0) {
         return;
     }
@@ -945,7 +945,7 @@ void savePmkidFile(PmkidTarget& target) {    // Un hashcat 22000 richiede l'ESSI
     target.state = target.hcSaved ? HuntFound : HuntNoEssid;
 }
 
-// Estrae l'SSID da un beacon/probe response (IE 0 dopo i campi fissi).
+
 bool parseBeaconSsid(const uint8_t* data, size_t len, uint8_t bssid[6],
                      char ssid[33], uint8_t& ssidLen) {
     if (data == nullptr || len < 38 || (data[0] & 0x0C) != 0x00) {
@@ -1129,11 +1129,11 @@ bool sendAssoc(PmkidTarget& target) {
     ++target.seq;
 
     const bool open = target.ap.auth == WIFI_AUTH_OPEN;
-    frame[n++] = open ? 0x01 : 0x11;  // capability: ESS [+ Privacy]
+    frame[n++] = open ? 0x01 : 0x11;  
     frame[n++] = 0x04;
-    frame[n++] = 0x0A;  // listen interval
+    frame[n++] = 0x0A;  
     frame[n++] = 0x00;
-    frame[n++] = 0x00;  // SSID IE
+    frame[n++] = 0x00;  
     frame[n++] = target.ap.ssidLen;
     if (target.ap.ssidLen > 0) {
         std::memcpy(frame + n, target.ap.ssid, target.ap.ssidLen);
@@ -1174,8 +1174,8 @@ void driveTarget(PmkidTarget& target) {
                                 : static_cast<uint8_t>(1);
     esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
     if (!target.hasPmkid) {
-        // Dopo il PMKID non serve altro TX: resta in ascolto per il beacon
-        // che fornisce l'ESSID.
+        
+        
         if (sendAuth(target)) {
             delay(8);
             if (!sendAssoc(target)) {
@@ -1370,8 +1370,8 @@ void runPmkidHunt() {
         PmkidTarget& target = g_targets[g_targetCount];
         target = PmkidTarget{};
         target.ap = g_aps[i];
-        // Un vecchio hash dello stesso BSSID non deve sembrare il risultato
-        // di questa sessione.
+        
+        
         if (!removePmkidFile(target.ap.bssid)) {
             ui::message("PMKID Hunt",
                         {"!Impossibile rimuovere il", "vecchio hash hc22000.",
@@ -1411,8 +1411,8 @@ void runPmkidHunt() {
             if (target.state == HuntFound || target.state == HuntFailed) {
                 continue;
             }
-            // PMKID trovato ma ESSID assente: resta in ascolto per qualche
-            // finestra, senza trasmettere, nella speranza di un beacon.
+            
+            
             if (target.state == HuntNoEssid && target.rounds >= 6) {
                 continue;
             }
@@ -1480,11 +1480,11 @@ void runPmkidHunt() {
                  "cardputer-adv-offensive.", "Nessun frame viene inviato."},
                 "WiFi Lab");
 }
-#endif  // ENABLE_OFFENSIVE
+#endif  
 
-// ---------------------------------------------------------------------------
-// Client Monitor
-// ---------------------------------------------------------------------------
+
+
+
 
 struct ClientInfo {
     uint8_t mac[6] = {};
@@ -1573,7 +1573,7 @@ void mergeObservation(const ClientObs& obs) {
     }
     int slot = g_clientCount;
     if (g_clientCount >= kMaxClients) {
-        // Tabella piena: sostituisce il client visto meno di recente.
+        
         slot = 0;
         for (int i = 1; i < g_clientCount; ++i) {
             if (g_clients[i].lastSeen < g_clients[slot].lastSeen) {
@@ -1702,8 +1702,8 @@ void deauthClient(const ApInfo& ap, const uint8_t mac[6]) {
                           "Client Monitor")) {
         return;
     }
-    // Dopo l'avviso: drena le osservazioni arrivate nel frattempo e ricostruisci
-    // il client dallo stato corrente, senza riusare la copia pre-avviso.
+    
+    
     drainClientRx();
     ClientInfo client;
     if (!findClient(mac, client)) {
@@ -1734,8 +1734,8 @@ void deauthClient(const ApInfo& ap, const uint8_t mac[6]) {
     std::memcpy(frame + 4, client.mac, 6);
     std::memcpy(frame + 10, ap.bssid, 6);
     std::memcpy(frame + 16, ap.bssid, 6);
-    // Solo il client selezionato: niente broadcast, gli altri client e l'AP
-    // restano associati.
+    
+    
 
     uint32_t sent = 0;
     uint32_t failed = 0;
@@ -1783,7 +1783,7 @@ void deauthClient(const ApInfo& ap, const uint8_t mac[6]) {
     lines.push_back("Client: " + macText(client.mac));
     ui::message("Deauth client", lines, "Client Monitor");
 }
-#endif  // ENABLE_OFFENSIVE
+#endif  
 
 void runClientMonitor() {
     loadWhitelist();
@@ -1904,9 +1904,9 @@ void runClientMonitor() {
     guard.stop();
 }
 
-// ---------------------------------------------------------------------------
-// Whitelist
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawWhitelist() {
     display::clear();
@@ -2041,9 +2041,9 @@ void runWhitelist() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Spettro 2.4 GHz
-// ---------------------------------------------------------------------------
+
+
+
 
 uint8_t g_waterfall[kWaterfallRows][kChannels] = {};
 int g_wfHead = 0;
@@ -2095,8 +2095,8 @@ void drawSpectrum(const uint32_t counts[kChannels], uint32_t pps,
             display::g().fillRect(x + 1, kBarTop + kBarHeight - height, 11,
                                   height, display::kInfo);
         }
-        // Il peak hold usa una scala propria: le barre restano legate ai
-        // conteggi correnti.
+        
+        
         const int peak = static_cast<int>(
             static_cast<uint64_t>(g_specPeaks[i]) * kBarHeight / peakScale);
         if (peak > 0) {
@@ -2168,7 +2168,7 @@ void runSpectrum() {
             break;
         }
 
-        // Barre live: copia non distruttiva dei contatori del canale in corso.
+        
         const uint32_t now = millis();
         if (now - lastDraw > 200) {
             uint32_t live[kChannels] = {};
@@ -2198,8 +2198,8 @@ void runSpectrum() {
         uint32_t maxCount = 1;
         for (int i = 0; i < kChannels; ++i) {
             maxCount = std::max(maxCount, counts[i]);
-            // Peak hold con decay: un burst iniziale non comprime le barre
-            // per sempre.
+            
+            
             g_specPeaks[i] = std::max(counts[i], g_specPeaks[i] * 7 / 8);
         }
         for (int i = 0; i < kChannels; ++i) {
@@ -2221,7 +2221,7 @@ void runSpectrum() {
     guard.stop();
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     MenuManager menu("WiFi Lab", "Menu principale");
@@ -2233,6 +2233,6 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace wifilab
+}  
 
-#endif  // ENABLE_MODULE_WIFILAB
+#endif  

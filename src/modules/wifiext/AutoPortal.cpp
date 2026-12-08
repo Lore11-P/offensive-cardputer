@@ -110,7 +110,7 @@ void enqueueCredential(AsyncWebServerRequest* request) {
     portENTER_CRITICAL(&g_queueMux);
     const uint8_t next = static_cast<uint8_t>((g_queueHead + 1) % kQueueSize);
     if (next == g_queueTail) {
-        ++g_dropped;  // coda piena: meglio perdere una riga che bloccare il server
+        ++g_dropped;  
     } else {
         g_queue[g_queueHead] = item;
         g_queueHead = next;
@@ -119,9 +119,9 @@ void enqueueCredential(AsyncWebServerRequest* request) {
 }
 
 std::string csvField(const char* value) {
-    // Le virgolette proteggono ';' e virgole: si normalizzano solo CR/LF.
-    // L'apostrofo iniziale evita l'interpretazione come formula anche quando
-    // il valore comincia con spazi/tab seguiti da = + - @.
+    
+    
+    
     std::string out;
     const char* firstSignificant = value;
     while (*firstSignificant == ' ' || *firstSignificant == '\t') {
@@ -222,7 +222,7 @@ void handlePortalPage(AsyncWebServerRequest* request) {
 
 void handleLogin(AsyncWebServerRequest* request) {
     countRequest();
-    // Limite esplicito: un AP aperto non deve poter far accumulare form enormi.
+    
     if (request->contentLength() > 1024) {
         request->send(413, "text/plain", "Richiesta troppo grande");
         return;
@@ -231,9 +231,9 @@ void handleLogin(AsyncWebServerRequest* request) {
     request->send(200, "text/html", kSuccessHtml);
 }
 
-// Il server resta allocato per tutta la vita del firmware: AsyncWebServer::end()
-// non attende i callback gia' in esecuzione, quindi distruggerlo (o liberare
-// g_html) all'uscita sarebbe un use-after-free.
+
+
+
 bool ensureServer() {
     if (g_server != nullptr) {
         return true;
@@ -251,7 +251,7 @@ bool ensureServer() {
     return true;
 }
 
-}  // namespace
+}  
 
 void runAutoPortal() {
     if (!ui::legalWarning("Auto-Portal",
@@ -329,9 +329,9 @@ void runAutoPortal() {
 
     drainQueue();
     server.end();
-    // Attesa limitata: AsyncWebServer::end() chiude solo il listening socket,
-    // non sincronizza i callback del task AsyncTCP. g_server e g_html restano
-    // allocati (riusati al prossimo avvio), quindi nessun use-after-free.
+    
+    
+    
     const uint32_t graceStart = millis();
     while (millis() - graceStart < 250) {
         delay(5);
@@ -347,6 +347,6 @@ void runAutoPortal() {
                  static_cast<unsigned>(g_dropped));
 }
 
-}  // namespace wifiext
+}  
 
-#endif  // ENABLE_MODULE_WIFIEXT && ENABLE_OFFENSIVE
+#endif  

@@ -1,5 +1,5 @@
-// Auto-test seriale per il bring-up su hardware reale.
-// Attivare con -DORBIT_DIAG_SELFTEST=ON; non entra nel firmware di produzione.
+
+
 #ifdef ORBIT_DIAG_SELFTEST
 
 #include <cctype>
@@ -109,7 +109,7 @@ int countFiles(const char* path, int maxDepth) {
     return count;
 }
 
-}  // namespace
+}  
 
 void orbitSelfTest() {
     ESP_LOGI(kTag, "===== ORBIT SELF TEST BEGIN =====");
@@ -206,4 +206,4 @@ void orbitSelfTest() {
     ESP_LOGI(kTag, "===== ORBIT SELF TEST END =====");
 }
 
-#endif  // ORBIT_DIAG_SELFTEST
+#endif  

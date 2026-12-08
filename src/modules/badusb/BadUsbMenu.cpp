@@ -23,8 +23,8 @@ constexpr const char* kFolder = "/badusb";
 constexpr size_t kMaxScripts = 100;
 
 struct ScriptEntry {
-    std::string name;  // nome con estensione
-    std::string path;  // "/badusb/nome.txt"
+    std::string name;  
+    std::string path;  
     bool onSd = false;
 };
 
@@ -43,7 +43,7 @@ bool isTxtFile(const std::string& name) {
     return lowerCopy(name.substr(name.size() - 4)) == ".txt";
 }
 
-// La microSD ha la precedenza; se non contiene script si passa a LittleFS.
+
 std::vector<ScriptEntry> scanScripts() {
     std::vector<ScriptEntry> scripts;
     auto collect = [&scripts](bool onSd) {
@@ -67,7 +67,7 @@ std::vector<ScriptEntry> scanScripts() {
         collect(true);
     }
     if (scripts.empty()) {
-        // Lista unita: se la SD non aveva .txt restano solo i file LittleFS.
+        
         collect(false);
     }
 
@@ -113,8 +113,8 @@ void runList(bool allowReload) {
 
     menu.addSeparator();
     if (allowReload) {
-        // Un solo livello di annidamento: la lista ricaricata non ripete la
-        // voce, cosi' non si accumulano menu stantii.
+        
+        
         menu.addItem("Ricarica elenco", "settings", [] { runList(false); });
     }
     menu.addItem("Guida rapida", "file", showHelp);
@@ -122,12 +122,12 @@ void runList(bool allowReload) {
     menu.run(true);
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     runList(true);
 }
 
-}  // namespace badusb
+}  
 
-#endif  // ENABLE_MODULE_BADUSB
+#endif  

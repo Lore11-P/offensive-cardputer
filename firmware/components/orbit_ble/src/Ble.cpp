@@ -25,31 +25,31 @@
 #include "orbit_mascot/Mascot.h"
 #include "services/gap/ble_svc_gap.h"
 
-// Porta su NimBLE (IDF 5.4) del modulo BLE 2.x: scanner e advertising
-// falsificati. Nessun GATT ne' connessione: solo observer + broadcaster.
-// Le API NimBLE sono quelle host (ble_gap_*), non le esp_ble_gap_* di
-// Bluedroid.
+
+
+
+
 
 namespace orbit_ble {
 namespace {
 
-constexpr uint8_t kAdvMax = 31;       // advertising legacy
-constexpr size_t kScanMax = 32;       // slot fissi (nessuna crescita heap)
-constexpr size_t kDisplayMax = 20;    // voci mostrate
+constexpr uint8_t kAdvMax = 31;       
+constexpr size_t kScanMax = 32;       
+constexpr size_t kDisplayMax = 20;    
 constexpr size_t kNameMax = 20;
 constexpr uint8_t kNameComplete = 0x09;
 constexpr uint8_t kNameShort = 0x08;
-constexpr uint16_t kScanUnit = 80;    // 50 ms
-constexpr uint16_t kAdvInterval = 96; // 60 ms
-constexpr uint32_t kSpamSlotMs = 140; // cambio payload (100-200 ms)
+constexpr uint16_t kScanUnit = 80;    
+constexpr uint16_t kAdvInterval = 96; 
+constexpr uint32_t kSpamSlotMs = 140; 
 constexpr uint32_t kScanRefreshMs = 2000;
 constexpr uint32_t kScanStaleMs = 15000;
 constexpr char kDeviceName[] = "ORBIT";
 
-// ---------------------------------------------------------------------------
-// Payload del firmware 2.x. Sono AD structure complete: [len][type][dati].
-// Non vanno incapsulate in un manufacturer wrapper.
-// ---------------------------------------------------------------------------
+
+
+
+
 
 struct Payload {
     const char* name;
@@ -77,14 +77,14 @@ constexpr uint8_t kAppleAirPodsGen2[] = APPLE_ADV(0x0f);
 constexpr uint8_t kAppleAirPodsGen3[] = APPLE_ADV(0x13);
 constexpr uint8_t kAppleAirPodsPro2[] = APPLE_ADV(0x14);
 
-// Google Fast Pair: UUID 0xFE2C + model ID di esempio (0x9C0D4A).
+
 constexpr uint8_t kFastPair[] = {
-    0x02, 0x01, 0x06,                            // flags
-    0x03, 0x03, 0x2c, 0xfe,                      // UUID 0xFE2C
-    0x06, 0x16, 0x2c, 0xfe, 0x9c, 0x0d, 0x4a,    // service data
+    0x02, 0x01, 0x06,                            
+    0x03, 0x03, 0x2c, 0xfe,                      
+    0x06, 0x16, 0x2c, 0xfe, 0x9c, 0x0d, 0x4a,    
 };
 
-// Microsoft Swift Pair.
+
 constexpr uint8_t kSwiftPair[] = {
     0x02, 0x01, 0x06,
     0x06, 0xff, 0x06, 0x00, 0x03, 0x01, 0x80,
@@ -104,7 +104,7 @@ constexpr uint8_t kSwiftPairMouse[] = {
     0x0e, 0x09, 'S', 'u', 'r', 'f', 'a', 'c', 'e', ' ', 'M', 'o', 'u', 's', 'e',
 };
 
-// Samsung (manufacturer ID 0x0075) con nome Galaxy Buds2.
+
 constexpr uint8_t kSamsung[] = {
     0x02, 0x01, 0x06,
     0x09, 0xff, 0x75, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00,
@@ -131,8 +131,8 @@ static_assert(sizeof(kSwiftPairMouse) <= kAdvMax, "payload Windows > 31 byte");
 static_assert(sizeof(kSamsung) <= kAdvMax, "payload Samsung > 31 byte");
 static_assert(sizeof(kSamsungBudsPro) <= kAdvMax, "payload Samsung > 31 byte");
 
-// Controllo a compile time che ogni payload sia una catena AD valida:
-// ogni campo deve stare dentro il buffer e la somma deve chiuderlo esatto.
+
+
 constexpr bool adChainValid(const uint8_t* data, size_t len) {
     size_t pos = 0;
     while (pos < len) {
@@ -188,7 +188,7 @@ const char* setLabel(PayloadSet set) {
     return "?";
 }
 
-// Etichetta corta per l'avviso legale (la riga deve stare nei 240 px).
+
 const char* setShortLabel(PayloadSet set) {
     switch (set) {
         case PayloadSet::Random: return "Random";
@@ -237,9 +237,9 @@ const Payload* payloadAt(PayloadSet set, size_t index) {
     return nullptr;
 }
 
-// ---------------------------------------------------------------------------
-// Stato dello stack NimBLE (stesso ciclo di vita della chat).
-// ---------------------------------------------------------------------------
+
+
+
 
 bool g_hostInited = false;
 volatile bool g_synced = false;
@@ -259,8 +259,8 @@ struct ScanEntry {
     bool used;
 };
 
-// Array fisso: il callback NimBLE non deve allocare e la lista non cresce
-// con il numero di advertising ricevuti.
+
+
 ScanEntry g_entries[kScanMax];
 portMUX_TYPE g_scanLock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -293,8 +293,8 @@ const char* addressTypeName(uint8_t type) {
     }
 }
 
-// Nome da AD 0x09 (completo) o 0x08 (abbreviato). Solo ASCII stampabile:
-// il display ha un font 5x7 che non gestisce UTF-8.
+
+
 bool parseName(const uint8_t* data, uint8_t len, char* out, size_t cap) {
     if (out == nullptr || cap == 0) {
         return false;
@@ -320,7 +320,7 @@ bool parseName(const uint8_t* data, uint8_t len, char* out, size_t cap) {
             out[written] = '\0';
             found = written > 0;
             if (type == kNameComplete) {
-                break;  // il nome completo vince sull'abbreviato
+                break;  
             }
         }
         pos += 1 + fieldLen;
@@ -340,7 +340,7 @@ bool startScan() {
     struct ble_gap_disc_params params = {};
     params.itvl = kScanUnit;
     params.window = kScanUnit;
-    params.passive = 0;  // attivo: i nomi arrivano spesso solo in SCAN_RSP
+    params.passive = 0;  
     params.filter_duplicates = 0;
     const int rc = ble_gap_disc(g_ownAddrType, BLE_HS_FOREVER, &params,
                                 gapEvent, nullptr);
@@ -379,8 +379,8 @@ void handleAdvertisement(const struct ble_gap_disc_desc* desc) {
     }
 
     if (slot < 0) {
-        // Nuovo indirizzo: primo slot libero, altrimenti sostituisce la voce
-        // vista meno di recente.
+        
+        
         for (size_t i = 0; i < kScanMax; ++i) {
             if (!g_entries[i].used) {
                 slot = static_cast<int>(i);
@@ -409,7 +409,7 @@ void handleAdvertisement(const struct ble_gap_disc_desc* desc) {
         copyText(entry.name, sizeof(entry.name), name);
     }
     if (desc->data != nullptr && desc->length_data > 0) {
-        // I dati del SCAN_RSP non sovrascrivono l'advertisement principale.
+        
         if (!scanResponse || entry.advLen == 0) {
             const size_t len = std::min<size_t>(desc->length_data, kAdvMax);
             std::memcpy(entry.adv, desc->data, len);
@@ -426,8 +426,8 @@ int gapEvent(struct ble_gap_event* event, void* arg) {
             handleAdvertisement(&event->disc);
             return 0;
         case BLE_GAP_EVENT_DISC_COMPLETE:
-            // Con BLE_HS_FOREVER non dovrebbe accadere; se il controller
-            // interrompe la scansione la riavviamo finche' e' attiva.
+            
+            
             if (g_scanActive) {
                 startScan();
             }
@@ -476,8 +476,8 @@ bool waitSynced(uint32_t timeoutMs) {
     return g_synced;
 }
 
-// nimble_port_init() inizializza e abilita anche il controller: non va
-// chiamato esp_bt_controller_enable() a mano (come nella chat).
+
+
 bool ensureBle() {
     if (g_hostInited) {
         return waitSynced(1000);
@@ -512,7 +512,7 @@ void clearScanList() {
 void stopScan() {
     g_scanActive = false;
     if (g_hostInited && g_synced) {
-        ble_gap_disc_cancel();  // BLE_HS_EALREADY se non attiva: ignorato
+        ble_gap_disc_cancel();  
     }
     delay(30);
     clearScanList();
@@ -541,8 +541,8 @@ void shutdown() {
             g_hostInited = false;
         }
     } else {
-        // Non deinizializzare a forza mentre il task host potrebbe essere
-        // ancora vivo (stesso criterio della chat).
+        
+        
         logger::error("BLE: nimble_port_stop rc=%d", rc);
     }
 
@@ -553,9 +553,9 @@ void shutdown() {
     clearScanList();
 }
 
-// ---------------------------------------------------------------------------
-// Scanner
-// ---------------------------------------------------------------------------
+
+
+
 
 void shortName(const char* name, char out[12]) {
     if (name == nullptr || name[0] == '\0') {
@@ -678,12 +678,12 @@ void runScanner() {
         return;
     }
 
-    ble_gap_adv_stop();  // eventuale advertising lasciato da un altro modulo
+    ble_gap_adv_stop();  
     delay(20);
     clearScanList();
     g_scanActive = true;
     if (!startScan()) {
-        // Il controller puo' essere ancora occupato dallo stop advertising.
+        
         delay(50);
         if (!startScan()) {
             g_scanActive = false;
@@ -731,8 +731,8 @@ void runScanner() {
         }
 
         if (needSnapshot || now - lastRefresh >= kScanRefreshMs) {
-            // La selezione segue il MAC, non l'indice: l'ordinamento per
-            // RSSI cambia a ogni aggiornamento.
+            
+            
             if (count > 0 && selected < static_cast<int>(count)) {
                 std::memcpy(selectedAddr, snapshot[selected].addr, 6);
                 hasSelectedAddr = true;
@@ -741,8 +741,8 @@ void runScanner() {
             count = 0;
             portENTER_CRITICAL(&g_scanLock);
             for (size_t i = 0; i < kScanMax; ++i) {
-                // Le voci non piu' viste liberano lo slot: la lista resta
-                // una fotografia del presente, non un accumulatore.
+                
+                
                 if (g_entries[i].used &&
                     now - g_entries[i].lastSeen > kScanStaleMs) {
                     std::memset(&g_entries[i], 0, sizeof(ScanEntry));
@@ -801,9 +801,9 @@ void runScanner() {
                  static_cast<unsigned>(count));
 }
 
-// ---------------------------------------------------------------------------
-// BLE spam (solo ambienti autorizzati: avviso legale obbligatorio)
-// ---------------------------------------------------------------------------
+
+
+
 
 void drawSpam(PayloadSet set, const char* payloadName, uint32_t packets,
               uint32_t remainingMs, uint32_t totalMs) {
@@ -835,7 +835,7 @@ void runSpam(PayloadSet set, uint32_t seconds) {
     if (!ui::legalWarning(activity,
                           {"Popup su dispositivi vicini."},
                           "BLE Spam")) {
-        return;  // l'utente ha rifiutato: nessuna trasmissione
+        return;  
     }
 
     if (!ensureBle()) {
@@ -888,8 +888,8 @@ void runSpam(PayloadSet set, uint32_t seconds) {
                 }
             }
             if (next != nullptr) {
-                // ble_gap_adv_set_data() non accetta dati mentre l'advertising
-                // e' attivo: stop, cambio payload, restart.
+                
+                
                 ble_gap_adv_stop();
                 delay(5);
                 int rc = ble_gap_adv_set_data(next->data, next->size);
@@ -952,9 +952,9 @@ void runSpamMenu() {
     menu.run(true);
 }
 
-// ---------------------------------------------------------------------------
-// Info
-// ---------------------------------------------------------------------------
+
+
+
 
 void showInfo() {
     char mac[18];
@@ -994,7 +994,7 @@ void showInfo() {
     ui::message("BLE info", lines, "Bluetooth");
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     if (!ensureBle()) {
@@ -1012,7 +1012,7 @@ void runMenu() {
     menu.setHint("ESC=indietro  ;.=nav  ENTER=apri");
     menu.run(true);
 
-    // Qualunque uscita dal menu lascia il BT spento: l'heap torna ai giochi.
+    
     shutdown();
 }
 
@@ -1047,4 +1047,4 @@ bool selfTest() {
     return count > 0;
 }
 
-}  // namespace orbit_ble
+}  

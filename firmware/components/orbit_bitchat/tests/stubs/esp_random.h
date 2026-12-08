@@ -1,5 +1,5 @@
 #pragma once
-// Host stub: deterministic filler, defined in protocol_host.cpp.
+
 
 #include <stddef.h>
 

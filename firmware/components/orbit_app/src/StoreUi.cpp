@@ -35,7 +35,7 @@ void playOrInstall(const orbit_store::GameInfo& game) {
     }
 }
 
-}  // namespace
+}  
 
 void runStore() {
     if (!orbit_store::mountLittleFs()) {
@@ -74,4 +74,4 @@ void runStore() {
     menu.run(true);
 }
 
-}  // namespace orbit_app
+}  

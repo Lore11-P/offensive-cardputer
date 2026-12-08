@@ -35,7 +35,7 @@ void wifiEvent(void*, esp_event_base_t base, int32_t id, void*) {
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_connected = false;
-        // L'AP puo' rifiutare il primo tentativo o essere lento: riprova.
+        
         if (s_started) {
             esp_wifi_connect();
         }
@@ -67,8 +67,8 @@ bool loadCredentials(std::string& ssid, std::string& password) {
     return ok;
 }
 
-// Migrazione: se OrbitOS non ha piu' il suo namespace, recupera la rete
-// salvata da NucleoOS (namespace nucleocfg, blob JSON "networks").
+
+
 bool loadNucleoCredentials(std::string& ssid, std::string& password) {
     nvs_handle_t handle = 0;
     if (nvs_open("nucleocfg", NVS_READONLY, &handle) != ESP_OK) {
@@ -169,7 +169,7 @@ bool initWifi(std::string* error) {
     return true;
 }
 
-}  // namespace
+}  
 
 bool wifiEnsureDriver() {
     std::string error;
@@ -185,8 +185,8 @@ void wifiShutdownDriver() {
         esp_wifi_deinit();
         s_inited = false;
     }
-    // Libera anche netif/LWIP della stazione: dopo un gioco Wren servono
-    // ~10-20 KB e la STA viene ricreata al prossimo ensureWifi().
+    
+    
     if (s_staNetif != nullptr) {
         esp_netif_destroy(s_staNetif);
         s_staNetif = nullptr;
@@ -222,8 +222,8 @@ bool ensureWifi(std::string* error) {    if (s_connected) {
         return false;
     }
 
-    // Prima il namespace di OrbitOS 2.x; se assente (per esempio dopo una
-    // installazione di NucleoOS) usa la config STA che il driver WiFi ha in NVS.
+    
+    
     std::string ssid;
     std::string password;
     if (!loadCredentials(ssid, password)) {
@@ -278,8 +278,8 @@ bool ensureWifi(std::string* error) {    if (s_connected) {
         esp_wifi_connect();
     }
 
-    // Alcuni AP impiegano ~40 s (DHCP compreso): 30 s falliva appena prima
-    // dell'IP e lo Store sembrava rotto.
+    
+    
     const EventBits_t bits = xEventGroupWaitBits(
         s_events, kConnected, pdFALSE, pdFALSE, pdMS_TO_TICKS(60000));
     if ((bits & kConnected) == 0) {
@@ -294,4 +294,4 @@ bool ensureWifi(std::string* error) {    if (s_connected) {
     return true;
 }
 
-}  // namespace orbit_store
+}  

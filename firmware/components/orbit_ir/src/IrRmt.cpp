@@ -14,13 +14,13 @@ namespace orbit_ir {
 namespace {
 
 constexpr int kIrTxGpio = 44;
-constexpr uint32_t kResolutionHz = 1000000;  // 1 tick = 1 us
+constexpr uint32_t kResolutionHz = 1000000;  
 constexpr uint32_t kCarrierHz = 38000;
 constexpr float kCarrierDuty = 0.33f;
 constexpr size_t kMaxSymbols = 512;
-// Il campo duration e' largo 15 bit: le durate piu' lunghe vengono spezzate.
+
 constexpr uint32_t kMaxHalfDuration = 32767;
-// Un frame raw oltre 2 s bloccherebbe il menu: viene rifiutato.
+
 constexpr uint64_t kMaxFrameUs = 2000000;
 
 rmt_channel_handle_t s_channel = nullptr;
@@ -129,7 +129,7 @@ bool ensureTx() {
     return true;
 }
 
-}  // namespace
+}  
 
 bool sendDurations(const std::vector<int32_t>& durations, int repeats) {
     if (durations.empty()) {
@@ -185,11 +185,11 @@ bool sendDurations(const std::vector<int32_t>& durations, int repeats) {
         }
         if (err != ESP_OK) {
             logger::error("IR: rmt_transmit: %s", esp_err_to_name(err));
-            // Canale in stato dubbio: la prossima pressione lo ricrea.
+            
             releaseTx();
             return false;
         }
-        // Piccolo spazio tra frame: i raw possono non avere un gap finale.
+        
         if (i < repeats) {
             delay(8);
         }
@@ -221,4 +221,4 @@ void releaseTx() {
     }
 }
 
-}  // namespace orbit_ir
+}  

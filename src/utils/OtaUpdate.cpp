@@ -38,8 +38,8 @@ const char* const kSignatureUrl =
 
 namespace {
 
-// Manifest pubblicato accanto al binario. Contiene versione, dimensione e
-// SHA-256: blocca il downgrade e il caso "main" che serve una release vecchia.
+
+
 constexpr const char* kManifestUrl =
     "https://raw.githubusercontent.com/Lore11-P/offensive-cardputer/main/flasher/bin/firmware.json";
 
@@ -49,9 +49,9 @@ constexpr size_t kChunkSize = 2048;
 constexpr uint32_t kDrawIntervalMs = 120;
 constexpr size_t kSignatureSize = 64;
 
-// CA pinnata: Let's Encrypt ISRG Root X1. Il certificato del server puo'
-// cambiare: in quel caso va aggiornata questa PEM, ma la firma ECDSA del
-// firmware resta il controllo di autenticita' che non dipende dal CDN.
+
+
+
 const char kRootCaPem[] = R"PEM(-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
 TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
@@ -88,15 +88,15 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 void drawProgress(const std::string& status, float fraction, const std::string& detail,
                   const std::string& parent);
 
-// Solo HTTPS e solo host del repository/CDN GitHub: i redirect fuori da
-// questa lista non vengono seguiti.
+
+
 bool allowedUrl(const std::string& url) {
     return url.rfind("https://raw.githubusercontent.com/", 0) == 0 ||
            url.rfind("https://objects.githubusercontent.com/", 0) == 0;
 }
 
-// GET con redirect manuali (max 3) verso host in allowlist. Ritorna il codice
-// HTTP (200 = ok) e lascia http aperto; -1 se un hop non e' ammesso.
+
+
 int getAllowlisted(HTTPClient& http, WiFiClientSecure& client, std::string url) {
     for (int hop = 0; hop < 3; ++hop) {
         if (!allowedUrl(url)) {
@@ -121,8 +121,8 @@ int getAllowlisted(HTTPClient& http, WiFiClientSecure& client, std::string url) 
     return -1;
 }
 
-// Con la CA pinnata mbedtls controlla la validita' temporale del certificato:
-// senza orologio il TLS fallirebbe sempre con "not yet valid".
+
+
 bool syncClock(const std::string& parent) {
     drawProgress("Sincronizzazione orologio", 0.0f, "NTP", parent);
     configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
@@ -212,8 +212,8 @@ bool parseManifest(const std::string& text, Manifest& manifest) {
     return hasVersion && hasSize && hasSha;
 }
 
-// Scarica e valida il manifest. Il corpo e' piccolo: il limite evita che un
-// server compromesso faccia allocare memoria a piacere.
+
+
 bool fetchManifest(WiFiClientSecure& client, Manifest& manifest) {
     HTTPClient http;
     http.setTimeout(kHttpTimeoutMs);
@@ -266,7 +266,7 @@ struct Sha256 {
     void finish(uint8_t out[32]) { mbedtls_sha256_finish_ret(&ctx, out); }
 };
 
-// Firma raw r||s a 64 byte, ECDSA P-256 sullo SHA-256 del binario.
+
 bool verifySignature(const uint8_t hash[32], const uint8_t signature[kSignatureSize]) {
     mbedtls_ecp_group group;
     mbedtls_ecp_point point;
@@ -306,7 +306,7 @@ void drawProgress(const std::string& status, float fraction, const std::string& 
     display::text(display::width() - 12 - display::textWidth(pct, 4), 30, pct,
                   display::C(display::T_hi), 4);
 
-    // Traiettoria di volo: il razzo avanza con il download.
+    
     display::trajectory(14, 52, display::width() - 28, 40, fraction, status);
     if (!detail.empty()) {
         display::text(14, 106, detail, display::C(display::T_dim), 0);
@@ -315,8 +315,8 @@ void drawProgress(const std::string& status, float fraction, const std::string& 
     display::push();
 }
 
-// Scrive la dimensione in un buffer del chiamante: durante il download non
-// vengono create stringhe temporanee a ogni ridisegno.
+
+
 void formatSize(size_t bytes, char* out, size_t outLen) {
     if (bytes >= 1024 * 1024) {
         std::snprintf(out, outLen, "%.1f MB",
@@ -327,13 +327,13 @@ void formatSize(size_t bytes, char* out, size_t outLen) {
     }
 }
 
-// Mostra un errore leggibile.
+
 void fail(const std::string& title, const std::vector<std::string>& lines,
           const std::string& parent) {
     ui::message(title, lines, parent);
 }
 
-}  // namespace
+}  
 
 void run(const std::string& parent) {
     if (!wifisetup::ensureConnected(true, parent)) {
@@ -422,8 +422,8 @@ void run(const std::string& parent) {
 
     const size_t total = manifest.size;
 
-    // Verifica esplicita del doppio slot: con il layout a slot singolo Update
-    // non deve mai poter scrivere sulla partizione in esecuzione.
+    
+    
     const esp_partition_t* target = esp_ota_get_next_update_partition(nullptr);
     const esp_partition_t* running = esp_ota_get_running_partition();
     if (target == nullptr || running == nullptr || target == running || target->size < total) {
@@ -435,9 +435,9 @@ void run(const std::string& parent) {
         return;
     }
 
-    // Update.begin sceglie la partizione OTA inattiva e verifica che il
-    // firmware entri: se la tabella partizioni e' quella vecchia a slot
-    // singolo, qui fallisce senza toccare il firmware in esecuzione.
+    
+    
+    
     if (!Update.begin(total, U_FLASH)) {
         const std::string err = Update.errorString();
         http.end();
@@ -449,7 +449,7 @@ void run(const std::string& parent) {
         return;
     }
 
-    powertimer::Hold hold;  // nessuno spegnimento automatico durante il download
+    powertimer::Hold hold;  
     WiFiClient* stream = http.getStreamPtr();
     uint8_t buffer[kChunkSize];
     size_t written = 0;
@@ -463,11 +463,11 @@ void run(const std::string& parent) {
     while (written < total) {
         const size_t available = stream->available();
         if (available == 0) {
-            // Server che tiene la connessione aperta ma non invia piu' nulla:
-            // senza un timeout il loop resterebbe appeso per sempre (con
-            // powertimer::Hold attivo, quindi senza spegnimento automatico).
+            
+            
+            
             if (!http.connected() || millis() - lastDataAt > kStallTimeoutMs) {
-                break;  // connessione chiusa o download bloccato
+                break;  
             }
             navigation::update();
             if (navigation::poll().type == navigation::Event::Back) {
@@ -544,8 +544,8 @@ void run(const std::string& parent) {
         return;
     }
 
-    // Firma scaricata dopo il binario: la partizione inattiva e' gia' scritta,
-    // ma il boot non viene spostato finche' la firma non e' valida.
+    
+    
     drawProgress("Verifica firma", 1.0f, "", parent);
     uint8_t signature[kSignatureSize];
     HTTPClient sigHttp;
@@ -598,9 +598,9 @@ void run(const std::string& parent) {
         return;
     }
 
-    // Verifica indipendente dell'immagine appena scritta: controlla la
-    // struttura e il descrittore dell'app. Se non e' valida si ripristina la
-    // partizione di boot corrente, senza riavviare sul firmware nuovo.
+    
+    
+    
     esp_app_desc_t written_desc = {};
     if (esp_ota_get_partition_description(target, &written_desc) != ESP_OK) {
         esp_ota_set_boot_partition(running);
@@ -645,4 +645,4 @@ bool verifyBlob(const uint8_t* data, size_t len, const uint8_t* signature,
     return ok && verifySignature(hash, signature);
 }
 
-}  // namespace ota
+}  

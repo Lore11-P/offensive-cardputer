@@ -14,9 +14,9 @@
 #include "AudioInternal.h"
 #include "minimp3.h"
 
-// Streaming decoders. Buffers are heap allocated for the duration of one file
-// (MP3: 8 KB input + 4.6 KB PCM + 4 KB resampler; WAV: 4 KB + 4 KB + 4 KB) and
-// released before returning, so Wren gets the heap back after the player exits.
+
+
+
 namespace orbit_audio {
 namespace {
 
@@ -55,8 +55,8 @@ long fileSizeOf(FILE* file) {
     return size;
 }
 
-// Linear interpolation. State survives chunk boundaries; the tail shorter than
-// one output frame is dropped at end of file.
+
+
 class Resampler {
 public:
     void configure(uint32_t sourceRate, uint32_t outputRate) {
@@ -137,9 +137,9 @@ public:
             internal::setError("Sample rate non supportato");
             return false;
         }
-        // Keep the I2S/codec at the boot rate for every file: the ES8311 clock
-        // registers are written once, and the tiny speaker does not benefit
-        // from native 32/48 kHz. Everything except 44.1 kHz is resampled.
+        
+        
+        
         constexpr uint32_t kOutputRate = 44100;
         if (!internal::setOutputRate(kOutputRate)) {
             internal::setError("I2S: sample rate non impostabile");
@@ -163,7 +163,7 @@ public:
         if (frames == 0) {
             return true;
         }
-        // Pause holds the current decoded block; stop still breaks the wait.
+        
         while (paused()) {
             if (internal::stopRequested(stop_)) {
                 return false;
@@ -244,7 +244,7 @@ bool parseWav(FILE* file, long fileSize, WavInfo* info) {
                 return false;
             }
             uint16_t format = read16(fmt);
-            if (format == 0xFFFE) {  // WAVE_FORMAT_EXTENSIBLE
+            if (format == 0xFFFE) {  
                 if (wanted < 40 || read16(fmt + 24) != 1) {
                     internal::setError("WAV: formato esteso non PCM");
                     return false;
@@ -387,7 +387,7 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
     long dataStart = 0;
     long dataEnd = fileSize;
 
-    // Skip ID3v2 (syncsafe size, optional footer).
+    
     uint8_t id3[10] = {0};
     if (std::fread(id3, 1, sizeof(id3), file) == sizeof(id3) &&
         std::memcmp(id3, "ID3", 3) == 0) {
@@ -404,7 +404,7 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
         }
     }
 
-    // Ignore ID3v1 so the decoder does not try to parse the trailing tag.
+    
     if (dataEnd - dataStart > 128) {
         if (std::fseek(file, dataEnd - 128, SEEK_SET) == 0) {
             char tag[3];
@@ -515,8 +515,8 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
             }
 
             if (info.channels == 1) {
-                // Expand mono to stereo backwards, in place: destination 2i/2i+1
-                // is always ahead of the source sample that has not been read.
+                
+                
                 int16_t* samplesOut = pcm.get();
                 for (int i = samples - 1; i >= 0; --i) {
                     const int16_t sample = samplesOut[i];
@@ -538,7 +538,7 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
                 break;
             }
             if (available - pos >= kMp3InputBytes - 1) {
-                ++pos;  // no sync in a full buffer: drop one byte and retry
+                ++pos;  
             } else {
                 refill();
             }
@@ -555,7 +555,7 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
     return ok;
 }
 
-}  // namespace
+}  
 
 bool playFile(const std::string& path, volatile bool* stopFlag) {
     struct Guard {
@@ -600,4 +600,4 @@ bool playFile(const std::string& path, volatile bool* stopFlag) {
     return ok;
 }
 
-}  // namespace orbit_audio
+}  

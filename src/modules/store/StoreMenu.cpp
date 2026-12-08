@@ -24,7 +24,7 @@ std::vector<MenuItem> gameItems(const std::vector<GameInfo>& games) {
         if (gameInstalled(game)) {
             label += " *";
         }
-        // Copia per valore: il catalogo locale puo' essere ricostruito.
+        
         items.emplace_back(label, "store", [game] {
             if (!gameInstalled(game) && !downloadGame(game, "Store")) {
                 return;
@@ -42,7 +42,7 @@ void openInstalled() {
     const std::vector<std::string> files = storage::list(kGamesDir, false, true);
     MenuManager installed("Giochi installati", "Store");
     for (const std::string& file : files) {
-        constexpr size_t kExtLen = 5;  // ".wren"
+        constexpr size_t kExtLen = 5;  
         if (file.size() <= kExtLen ||
             file.compare(file.size() - kExtLen, kExtLen, ".wren") != 0) {
             continue;
@@ -61,7 +61,7 @@ void openInstalled() {
     installed.run(true);
 }
 
-}  // namespace
+}  
 
 void runMenu() {
     if (!storage::hasSD()) {
@@ -78,8 +78,8 @@ void runMenu() {
     menu.setItems(gameItems(games));
     menu.addItem("Giochi installati", "folder", [] { openInstalled(); });
     if (!catalogOk) {
-        // Riprova ricostruisce il menu in place: fetchCatalog mostra gia'
-        // l'errore, qui si resta sulla lista dei giochi installati.
+        
+        
         menu.addItem("Riprova", "rotate", [&menu, &games] {
             if (!fetchCatalog(games, "Store")) {
                 return;
@@ -92,4 +92,4 @@ void runMenu() {
     menu.run(true);
 }
 
-}  // namespace store
+}  

@@ -41,9 +41,9 @@ bool g_llmnrOk = false;
 bool g_nbtOk = false;
 bool g_mdnsOk = false;
 
-// --- SMB2 minimale ----------------------------------------------------------
-// Serve solo a portare il client fino all'autenticazione NTLM: si risponde al
-// NEGOTIATE, si manda il Type2 con la challenge e si legge il Type3.
+
+
+
 
 constexpr size_t kSmbMaxMsg = 1536;
 constexpr uint64_t kSmbSessionId = 0x4F524249540001ULL;
@@ -119,8 +119,8 @@ void ipOctets(const IPAddress& ip, uint8_t out[4]) {
     out[3] = ip[3];
 }
 
-// Fine del nome DNS a partire da pos (dopo lo zero finale), 0 se malformato.
-// Il nome massimo DNS e' 255 byte incluso lo zero finale.
+
+
 size_t skipDnsName(const uint8_t* data, size_t len, size_t pos) {
     const size_t start = pos;
     size_t guard = 0;
@@ -130,7 +130,7 @@ size_t skipDnsName(const uint8_t* data, size_t len, size_t pos) {
             return (pos - start + 1) <= 255 ? pos + 1 : 0;
         }
         if ((label & 0xC0) != 0 || label > 63) {
-            return 0;  // query compresse: non gestite
+            return 0;  
         }
         pos += static_cast<size_t>(label) + 1;
         if (pos - start > 255) {
@@ -140,7 +140,7 @@ size_t skipDnsName(const uint8_t* data, size_t len, size_t pos) {
     return 0;
 }
 
-// --- Responder UDP ----------------------------------------------------------
+
 
 void handleLlmnr() {
     const int available = g_llmnr.parsePacket();
@@ -162,7 +162,7 @@ void handleLlmnr() {
     }
     uint8_t out[kUdpMax];
     const size_t nameLen = nameEnd - 12;
-    // 2*nameLen (domanda + risposta) + 30 byte di header/record.
+    
     if (nameLen == 0 || nameLen > 255 || 2 * nameLen + 30 > sizeof(out)) {
         return;
     }
@@ -174,14 +174,14 @@ void handleLlmnr() {
     putBe16(out + 10, 0);
     memcpy(out + 12, in + 12, nameLen + 4);
     size_t offset = 12 + nameLen + 4;
-    // LLMNR non ammette compressione dei nomi: la risposta ripete il nome.
+    
     memcpy(out + offset, in + 12, nameLen);
     offset += nameLen;
-    putBe16(out + offset, 1);  // A
+    putBe16(out + offset, 1);  
     offset += 2;
-    putBe16(out + offset, 1);  // IN
+    putBe16(out + offset, 1);  
     offset += 2;
-    putBe32(out + offset, 30);  // TTL
+    putBe32(out + offset, 30);  
     offset += 4;
     putBe16(out + offset, 4);
     offset += 2;
@@ -203,7 +203,7 @@ void handleNbt() {
     }
     uint8_t in[256];
     const int n = g_nbt.read(in, sizeof(in));
-    // header 12 + nome NetBIOS 34 + type/class 4
+    
     if (n < 50 || (in[2] & 0x80) != 0 || be16(in + 4) < 1 || in[12] != 0x20) {
         return;
     }
@@ -222,17 +222,17 @@ void handleNbt() {
     putBe16(out + 10, 0);
     memcpy(out + 12, in + 12, 38);
     size_t offset = 50;
-    memcpy(out + offset, in + 12, 34);  // stesso nome
+    memcpy(out + offset, in + 12, 34);  
     offset += 34;
-    putBe16(out + offset, 0x0020);  // NB
+    putBe16(out + offset, 0x0020);  
     offset += 2;
-    putBe16(out + offset, 0x0001);  // IN
+    putBe16(out + offset, 0x0001);  
     offset += 2;
     putBe32(out + offset, 300);
     offset += 4;
     putBe16(out + offset, 6);
     offset += 2;
-    putBe16(out + offset, 0x0000);  // nodo B, indirizzo unico
+    putBe16(out + offset, 0x0000);  
     offset += 2;
     uint8_t octets[4];
     ipOctets(WiFi.localIP(), octets);
@@ -260,7 +260,7 @@ void handleMdns() {
         return;
     }
     if (be16(in + nameEnd) != 1) {
-        return;  // solo record A
+        return;  
     }
     const size_t nameLen = nameEnd - 12;
     uint8_t out[kUdpMax];
@@ -275,9 +275,9 @@ void handleMdns() {
     putBe16(out + 8, 0);
     putBe16(out + 10, 0);
     memcpy(out + 12, in + 12, nameLen + 4);
-    putBe16(out + 12 + nameLen + 2, 1);  // classe senza bit QU nella risposta
+    putBe16(out + 12 + nameLen + 2, 1);  
     size_t offset = 12 + nameLen + 4;
-    out[offset++] = 0xC0;  // puntatore al nome della domanda
+    out[offset++] = 0xC0;  
     out[offset++] = 0x0C;
     putBe16(out + offset, 1);
     offset += 2;
@@ -302,7 +302,7 @@ void handleMdns() {
     ++g_mdnsCount;
 }
 
-// --- SMB2 -------------------------------------------------------------------
+
 
 void smbDrop() {
     g_smbClient.stop();
@@ -332,7 +332,7 @@ void smbHeader(uint8_t* out, uint16_t command, uint32_t status, uint64_t message
     putLe32(out + 8, status);
     putLe16(out + 12, command);
     putLe16(out + 14, 1);
-    putLe32(out + 16, 0x00000001);  // risposta del server
+    putLe32(out + 16, 0x00000001);  
     putLe64(out + 24, messageId);
     putLe64(out + 40, sessionId);
 }
@@ -355,15 +355,15 @@ size_t buildType2(uint8_t* out) {
     putLe16(out + 12, 0);
     putLe16(out + 14, 0);
     putLe32(out + 16, 56);
-    // Unicode, request target, NTLM, always sign, extended session security,
-    // target info.
+    
+    
     putLe32(out + 20, 0x00888205);
     memcpy(out + 24, g_challenge, 8);
     size_t offset = 56;
-    offset += putAvPair(out + offset, 1, "ORBIT");      // NbComputerName
-    offset += putAvPair(out + offset, 2, "WORKGROUP");  // NbDomainName
+    offset += putAvPair(out + offset, 1, "ORBIT");      
+    offset += putAvPair(out + offset, 2, "WORKGROUP");  
     out[offset++] = 0;
-    out[offset++] = 0;  // MsvAvEOL
+    out[offset++] = 0;  
     const uint16_t infoLen = static_cast<uint16_t>(offset - 56);
     putLe16(out + 40, infoLen);
     putLe16(out + 42, infoLen);
@@ -421,8 +421,8 @@ void captureType3(const uint8_t* ntlm, size_t len, uint64_t messageId) {
     const uint16_t userLen = le16(ntlm + 36);
     const uint32_t userOff = le32(ntlm + 40);
 
-    // NetNTLMv2: 16 byte di proof + blob (almeno 28 byte). Le risposte
-    // NTLMv1 da 24 byte (formato 5500) non vanno scritte in un file 5600.
+    
+    
     const auto inRange = [len](uint32_t offset, uint16_t size) {
         return offset <= len && size <= len - offset;
     };
@@ -462,27 +462,27 @@ void smbProcess(uint8_t* message, size_t len) {
     const uint16_t command = le16(message + 12);
     const uint64_t messageId = le64(message + 24);
 
-    if (command == 0) {  // NEGOTIATE
+    if (command == 0) {  
         uint8_t out[128];
         memset(out, 0, sizeof(out));
         smbHeader(out, 0, 0, messageId, 0);
         putLe16(out + 64, 65);
-        putLe16(out + 66, 1);      // signing abilitato
-        putLe16(out + 68, 0x0210);  // SMB 2.1
+        putLe16(out + 66, 1);      
+        putLe16(out + 68, 0x0210);  
         static const uint8_t kGuid[16] = {0x4F, 0x52, 0x42, 0x49, 0x54, 0x2D, 0x57, 0x49,
                                           0x46, 0x49, 0x45, 0x58, 0x54, 0x00, 0x01, 0x01};
         memcpy(out + 72, kGuid, sizeof(kGuid));
-        putLe32(out + 88, 0);      // capabilities
-        putLe32(out + 92, 65536);  // max transact
-        putLe32(out + 96, 65536);  // max read
-        putLe32(out + 100, 65536);  // max write
-        putLe16(out + 120, 128);   // security buffer offset
-        putLe16(out + 122, 0);     // security buffer length
+        putLe32(out + 88, 0);      
+        putLe32(out + 92, 65536);  
+        putLe32(out + 96, 65536);  
+        putLe32(out + 100, 65536);  
+        putLe16(out + 120, 128);   
+        putLe16(out + 122, 0);     
         smbSend(out, sizeof(out));
         return;
     }
 
-    if (command != 1) {  // SESSION_SETUP
+    if (command != 1) {  
         uint8_t out[64];
         smbHeader(out, command, kStatusNotSupported, messageId, kSmbSessionId);
         smbSend(out, sizeof(out));
@@ -492,8 +492,8 @@ void smbProcess(uint8_t* message, size_t len) {
     if (len < 64 + 24) {
         return;
     }
-    // SESSION_SETUP request (MS-SMB2 2.2.5): Capabilities a +68, Channel a +72,
-    // SecurityBufferOffset a +76, SecurityBufferLength a +78, buffer a +88.
+    
+    
     const uint16_t securityOffset = le16(message + 76);
     const uint16_t securityLength = le16(message + 78);
     if (securityOffset < 88 || securityLength < 12 ||
@@ -501,7 +501,7 @@ void smbProcess(uint8_t* message, size_t len) {
         return;
     }
 
-    // Windows puo' incapsulare il token in SPNEGO: si cerca la firma NTLMSSP.
+    
     size_t ntlmOffset = 0;
     bool found = false;
     const size_t end = static_cast<size_t>(securityOffset) + securityLength;
@@ -604,7 +604,7 @@ void smbPump() {
     }
 }
 
-// --- UI ---------------------------------------------------------------------
+
 
 void drawResponder(const std::string& ip, bool socketsOk) {
     display::clear();
@@ -642,7 +642,7 @@ void drawResponder(const std::string& ip, bool socketsOk) {
     display::push();
 }
 
-}  // namespace
+}  
 
 void runResponder() {
     if (!ui::legalWarning("Responder (LLMNR/NBT-NS/mDNS)",
@@ -653,7 +653,7 @@ void runResponder() {
         return;
     }
     if (!wifisetup::ensureConnected(true, "WiFi+")) {
-        wifisetup::disconnect();  // nessuna radio lasciata accesa su annulla/errore
+        wifisetup::disconnect();  
         ui::message("Responder", {"WiFi non connesso.", "Serve una rete per ricevere",
                                   "le query dei client."},
                     "WiFi+");
@@ -727,6 +727,6 @@ void runResponder() {
                  static_cast<unsigned>(g_hashesWritten));
 }
 
-}  // namespace wifiext
+}  
 
-#endif  // ENABLE_MODULE_WIFIEXT && ENABLE_OFFENSIVE
+#endif  

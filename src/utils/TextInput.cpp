@@ -29,8 +29,8 @@ void rememberWord(bool (&seen)[0x60], const std::vector<char>& word) {
     }
 }
 
-// Testo piu' largo del campo: ellissi + coda, cosi' cursore e backspace
-// restano sempre nella parte visibile.
+
+
 std::string tailWindow(const std::string& text, int maxWidth) {
     if (display::textWidth(text, 2) <= maxWidth) {
         return text;
@@ -61,7 +61,7 @@ void drawEditor(const std::string& title, const std::string& parent,
             display::g().fillRect(2, y + 1, 2, 14, display::kAccent);
         }
         display::text(8, y - 1, fields[i].label, display::kTextDim, 0);
-        // Contatore caratteri accanto all'etichetta, solo se c'e' spazio.
+        
         char count[16];
         std::snprintf(count, sizeof(count), "%u/%u",
                       static_cast<unsigned>(fields[i].value.size()),
@@ -85,7 +85,7 @@ void drawEditor(const std::string& title, const std::string& parent,
     display::push();
 }
 
-}  // namespace
+}  
 
 bool edit(const std::string& title, const std::string& parent,
           std::vector<Field>& fields) {
@@ -99,7 +99,7 @@ bool edit(const std::string& title, const std::string& parent,
     bool lastWord[0x60] = {};
     rememberWord(lastWord, M5Cardputer.Keyboard.keysState().word);
     bool lastEnter = M5Cardputer.Keyboard.keysState().enter;
-    // Auto-repeat del tasto DEL: ~400 ms prima ripetizione, poi ogni 60 ms.
+    
     uint32_t nextDel = 0;
     bool delHeld = false;
 
@@ -117,7 +117,7 @@ bool edit(const std::string& title, const std::string& parent,
             }
             powertimer::activity();
             if (c == '`') {
-                // ESC annulla sempre: la cancellazione e' solo su DEL.
+                
                 navigation::waitRelease();
                 return false;
             }
@@ -190,4 +190,4 @@ bool parseInt(const std::string& text, long& out) {
     return true;
 }
 
-}  // namespace textinput
+}  

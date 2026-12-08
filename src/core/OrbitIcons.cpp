@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
-// Icone procedurali Orbit: griglie 16x16 disegnate con rettangoli e pixel.
-// Nessun BMP, nessun font: cambiano colore insieme al tema.
+
+
 namespace display {
 namespace {
 
@@ -58,7 +58,7 @@ struct Pen {
     }
 };
 
-}  // namespace
+}  
 
 bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint) {
     Pen p(x, y, size, tint);
@@ -77,7 +77,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "hid") {
-        // Tastiera con antenna: BLE HID.
+        
         p.dot(5, 2, alt);
         p.dot(8, 2, hot);
         p.dot(11, 2, main);
@@ -104,7 +104,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "espnow") {
-        // Mesh di nodi collegati: ESP-NOW.
+        
         p.line(3, 4, 12, 5, C(T_line));
         p.line(3, 4, 8, 12, C(T_line));
         p.line(12, 5, 8, 12, C(T_line));
@@ -125,7 +125,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "wifiplus") {
-        // Onde WiFi con badge "+".
+        
         auto& d = g();
         const int cx = p.X(8);
         const int cy = p.Y(13);
@@ -140,7 +140,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "wifilab") {
-        // Beuta da laboratorio: WiFi Lab.
+        
         p.hline(6, 2, 5, main);
         p.line(6, 3, 6, 6, main);
         p.line(10, 3, 10, 6, main);
@@ -153,7 +153,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "wpasec") {
-        // Scudo con toppa: catture e chiave WPA-SEC.
+        
         p.line(8, 1, 3, 4, main);
         p.line(8, 1, 13, 4, main);
         p.line(3, 4, 3, 9, main);
@@ -193,7 +193,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "audio") {
-        // Forma d'onda: microfono, spettro e registrazioni.
+        
         const int bars[7] = {3, 6, 10, 13, 9, 5, 2};
         for (int i = 0; i < 7; ++i) {
             p.vline(1 + i * 2, 8 - bars[i] / 2, bars[i],
@@ -249,7 +249,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "store") {
-        // Borsa con freccia di download: app store.
+        
         p.line(6, 5, 6, 2, main);
         p.line(10, 5, 10, 2, main);
         p.hline(6, 2, 5, main);
@@ -283,7 +283,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "tools") {
-        // Cassetta attrezzi: Utility (clock, note, calcolatrice...).
+        
         p.line(6, 5, 6, 2, main);
         p.line(10, 5, 10, 2, main);
         p.hline(6, 2, 5, main);
@@ -296,7 +296,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "sensors") {
-        // Livella a bolla: sensori IMU e strumenti di misura.
+        
         p.rect(1, 5, 14, 9, C(T_bg3));
         p.frame(1, 5, 14, 9, main);
         p.hline(3, 9, 10, C(T_line));
@@ -444,7 +444,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
             p.line(12, 4, 15, 6, alt);
             return true;
         }
-        // Stella a cinque punte.
+        
         const int cx = 8;
         const int cy = 8;
         const int pts[10][2] = {{8, 1}, {10, 6}, {15, 6}, {11, 9}, {13, 14},
@@ -527,7 +527,7 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
         return true;
     }
     if (id == "alien") {
-        // Zorbo: testa tonda, occhi grandi e antenne con bulbetti.
+        
         p.line(6, 3, 4, 1, main);
         p.line(10, 3, 12, 1, main);
         p.dot(4, 1, hot);
@@ -596,4 +596,4 @@ bool drawOrbitIcon(const std::string& id, int x, int y, int size, uint16_t tint)
     return false;
 }
 
-}  // namespace display
+}  

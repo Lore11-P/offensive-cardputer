@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-// Logica pura della mascotte: nessuna dipendenza Arduino/display, cosi' i
-// test host-native possono verificarla. I punti sono fissi per azione
-// completata (non per pacchetto): il volume non deve incentivare danni.
+
+
+
 namespace mascot {
 
 enum class Event : uint8_t {
@@ -83,9 +83,9 @@ constexpr bool canEarnPetPoints(uint8_t affection) {
     return affection < kMaxAffection;
 }
 
-// Unsigned subtraction: gestisce anche il wrap di millis().
+
 constexpr bool petReady(uint32_t nowMs, uint32_t lastPetMs) {
     return lastPetMs == 0 || (nowMs - lastPetMs) >= kPetCooldownMs;
 }
 
-}  // namespace mascot
+}  
