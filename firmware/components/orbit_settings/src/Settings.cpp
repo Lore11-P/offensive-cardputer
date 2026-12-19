@@ -1,16 +1,23 @@
 #include "orbit_settings/Settings.h"
 
 #include <cctype>
+#include <cerrno>
+#include <cstdio>
 #include <string>
 
 #include <esp_log.h>
 #include <nvs.h>
+#include <sys/stat.h>
+
+#include "orbit_store/Store.h"
 
 namespace orbit_settings {
 namespace {
 
 constexpr const char* kTag = "settings";
 constexpr const char* kNamespace = "orbit-cfg";
+constexpr const char* kCredsDir = "/sd/data/creds";
+constexpr const char* kCredsPath = "/sd/data/creds/navidrome";
 constexpr uint8_t kDefaultBrightness = 128;
 constexpr uint8_t kDefaultTheme = 0;
 constexpr uint8_t kDefaultRotation = 0;  
@@ -23,6 +30,7 @@ std::string s_nickname = kDefaultNickname;
 std::string s_navidromeUrl;
 std::string s_navidromeUser;
 std::string s_navidromePassword;
+bool s_sdLoaded = false;
 
 std::string cleanText(const std::string& value, size_t maxLen) {
     std::string out;
@@ -36,6 +44,102 @@ std::string cleanText(const std::string& value, size_t maxLen) {
         out.pop_back();
     }
     return out;
+}
+
+std::string normalizeUrl(const std::string& url) {
+    std::string cleanUrl = cleanText(url, 120);
+    if (!cleanUrl.empty() && cleanUrl.find("://") == std::string::npos) {
+        cleanUrl = "http://" + cleanUrl;
+    }
+    while (!cleanUrl.empty() && cleanUrl.back() == '/') {
+        cleanUrl.pop_back();
+    }
+    return cleanUrl;
+}
+
+void applyCredsLine(const std::string& line, std::string& url, std::string& user,
+                    std::string& pass) {
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos) {
+        return;
+    }
+    const std::string key = line.substr(0, eq);
+    std::string value = line.substr(eq + 1);
+    while (!value.empty() && (value.back() == '\r' || value.back() == '\n')) {
+        value.pop_back();
+    }
+    if (key == "url") {
+        url = normalizeUrl(value);
+    } else if (key == "user") {
+        user = cleanText(value, 47);
+    } else if (key == "pass") {
+        pass = cleanText(value, 95);
+    }
+}
+
+bool ensureCredsDir() {
+    if (mkdir("/sd/data", 0755) != 0 && errno != EEXIST) {
+        return false;
+    }
+    if (mkdir(kCredsDir, 0755) != 0 && errno != EEXIST) {
+        return false;
+    }
+    return true;
+}
+
+bool writeNavidromeFile() {
+    if (!orbit_store::mountSd() || !ensureCredsDir()) {
+        return false;
+    }
+    FILE* file = std::fopen(kCredsPath, "wb");
+    if (file == nullptr) {
+        return false;
+    }
+    const std::string content = "url=" + s_navidromeUrl + "\nuser=" + s_navidromeUser +
+                                "\npass=" + s_navidromePassword + "\n";
+    const bool written = std::fwrite(content.data(), 1, content.size(), file) == content.size();
+    const bool closed = std::fclose(file) == 0;
+    return written && closed;
+}
+
+bool removeNavidromeFile() {
+    if (!orbit_store::mountSd()) {
+        return false;
+    }
+    return std::remove(kCredsPath) == 0 || errno == ENOENT;
+}
+
+void loadNavidromeFromSd() {
+    if (!orbit_store::mountSd()) {
+        return;
+    }
+    ensureCredsDir();
+    FILE* file = std::fopen(kCredsPath, "rb");
+    if (file == nullptr) {
+        if (errno == ENOENT && !s_navidromeUrl.empty() && !s_navidromeUser.empty()) {
+            writeNavidromeFile();
+        }
+        return;
+    }
+    std::string url;
+    std::string user;
+    std::string pass;
+    char line[192];
+    while (std::fgets(line, sizeof(line), file) != nullptr) {
+        applyCredsLine(line, url, user, pass);
+    }
+    std::fclose(file);
+    s_navidromeUrl = url;
+    s_navidromeUser = user;
+    s_navidromePassword = pass;
+}
+
+void ensureNavidromeLoaded() {
+    if (s_sdLoaded) {
+        return;
+    }
+    s_sdLoaded = true;
+    loadNavidromeFromSd();
 }
 
 void save() {
@@ -178,30 +282,36 @@ void setNickname(const std::string& value) {
 }
 
 std::string navidromeUrl() {
+    ensureNavidromeLoaded();
     return s_navidromeUrl;
 }
 
 std::string navidromeUser() {
+    ensureNavidromeLoaded();
     return s_navidromeUser;
 }
 
 std::string navidromePassword() {
+    ensureNavidromeLoaded();
     return s_navidromePassword;
 }
 
-void setNavidrome(const std::string& url, const std::string& user,
+bool navidromeConfigured() {
+    ensureNavidromeLoaded();
+    return !s_navidromeUrl.empty() && !s_navidromeUser.empty();
+}
+
+bool setNavidrome(const std::string& url, const std::string& user,
                   const std::string& password) {
-    std::string cleanUrl = cleanText(url, 120);
-    if (!cleanUrl.empty() && cleanUrl.find("://") == std::string::npos) {
-        cleanUrl = "http://" + cleanUrl;
-    }
-    while (!cleanUrl.empty() && cleanUrl.back() == '/') {
-        cleanUrl.pop_back();
-    }
-    s_navidromeUrl = cleanUrl;
+    s_sdLoaded = true;
+    s_navidromeUrl = normalizeUrl(url);
     s_navidromeUser = cleanText(user, 47);
     s_navidromePassword = cleanText(password, 95);
     save();
+    if (s_navidromeUrl.empty()) {
+        return removeNavidromeFile();
+    }
+    return writeNavidromeFile();
 }
 
 }  

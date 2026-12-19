@@ -86,30 +86,6 @@ void nicknameMenu() {
                 "Impostazioni");
 }
 
-void navidromeMenu() {
-    std::string url = orbit_settings::navidromeUrl();
-    std::string user = orbit_settings::navidromeUser();
-    std::string pass = orbit_settings::navidromePassword();
-    if (!textInput("Navidrome URL", "Impostazioni", url, 96)) {
-        return;
-    }
-    if (!textInput("Navidrome utente", "Impostazioni", user, 47)) {
-        return;
-    }
-    if (!textInput("Navidrome password", "Impostazioni", pass, 95)) {
-        return;
-    }
-    orbit_settings::setNavidrome(url, user, pass);
-    if (orbit_settings::navidromeUrl().empty()) {
-        ui::message("Navidrome", {"Configurazione rimossa."}, "Impostazioni");
-    } else if (orbit_settings::navidromeUser().empty()) {
-        ui::message("Navidrome", {"!Utente mancante.", "Compila URL, utente e password."},
-                    "Impostazioni");
-    } else {
-        ui::message("Navidrome", {"Salvato:", orbit_settings::navidromeUrl()}, "Impostazioni");
-    }
-}
-
 void storageInfo() {
     if (!orbit_store::mountSd()) {
         ui::message("Storage", {"!microSD non montata.", "Inserisci la card."},
@@ -165,11 +141,43 @@ void info() {
 
 }  
 
+void navidromeSetup() {
+    ui::message("Navidrome", {"Configura l'accesso al server.", "URL, utente e password."},
+                "Impostazioni");
+    std::string url = orbit_settings::navidromeUrl();
+    std::string user = orbit_settings::navidromeUser();
+    std::string pass = orbit_settings::navidromePassword();
+    for (;;) {
+        if (!textInput("Navidrome URL", "Impostazioni", url, 96)) {
+            return;
+        }
+        if (!textInput("Navidrome utente", "Impostazioni", user, 47)) {
+            return;
+        }
+        if (!textInput("Navidrome password", "Impostazioni", pass, 95)) {
+            return;
+        }
+        if (url.find_first_not_of(' ') != std::string::npos &&
+            user.find_first_not_of(' ') != std::string::npos) {
+            break;
+        }
+        ui::message("Navidrome", {"!URL e utente obbligatori.", "Compila i campi e riprova."},
+                    "Impostazioni");
+    }
+    if (orbit_settings::setNavidrome(url, user, pass)) {
+        ui::message("Navidrome", {"Salvato su microSD:", "data/creds/navidrome"},
+                    "Impostazioni");
+    } else {
+        ui::message("Navidrome", {"!microSD non scrivibile.", "Salvato solo in memoria/NVS."},
+                    "Impostazioni");
+    }
+}
+
 void runSettings() {
     MenuManager menu("Impostazioni", "Home");
     menu.addItem("WiFi", "wifi", [] { runWifiSetup(); });
     menu.addItem("Nickname chat", "chat", [] { nicknameMenu(); });
-    menu.addItem("Navidrome", "wifi", [] { navidromeMenu(); });
+    menu.addItem("Navidrome", "wifi", [] { navidromeSetup(); });
     menu.addItem("Tema", "settings", [] { themeMenu(); });
     menu.addItem("Luminosita'", "settings", [] { brightnessMenu(); });
     menu.addItem("Rotazione", "rotate", [] { rotationMenu(); });

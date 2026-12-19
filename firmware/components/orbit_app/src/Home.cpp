@@ -9,6 +9,7 @@
 #include "orbit_bitchat/Bitchat.h"
 #include "orbit_chat/Chat.h"
 #include "orbit_mascot/Mascot.h"
+#include "orbit_settings/Settings.h"
 
 #if __has_include("orbit_audio/Audio.h")
 #include "orbit_audio/Audio.h"
@@ -78,6 +79,9 @@ void runTools() {
 }  
 
 void runHome() {
+    if (!orbit_settings::navidromeConfigured()) {
+        navidromeSetup();
+    }
     MenuManager menu("ORBIT OS");
     menu.addItem("Store", "store", [] { runStore(); });
     menu.addItem("Giochi", "games", [] { runGames(); });

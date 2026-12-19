@@ -35,5 +35,6 @@ void totpMenu();
 void qrScreen();
 void infoScreen();
 void sdBrowser(const std::string& path);
+void adsbRadar();
 
 }  

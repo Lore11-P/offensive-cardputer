@@ -12,6 +12,7 @@ void runMenu() {
     menu.addItem("Calcolatrice", "chip", [] { calculatorScreen(); });
     menu.addItem("TOTP", "key", [] { totpMenu(); });
     menu.addItem("QR code", "scan", [] { qrScreen(); });
+    menu.addItem("Radar ADS-B", "radar", [] { adsbRadar(); });
     menu.addItem("Info", "info", [] { infoScreen(); });
     menu.addItem("microSD", "sd", [] { sdBrowser("/sd"); });
     menu.setHint("ENTER=apri  `=indietro");
