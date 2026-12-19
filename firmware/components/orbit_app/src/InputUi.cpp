@@ -13,8 +13,12 @@ bool textInput(const std::string& title, const std::string& parent, std::string&
     for (;;) {
         display::clear(display::C(display::T_bg));
         display::header(title, parent);
-        display::text(8, 34, out.empty() ? std::string("_") : out,
-                      display::C(display::T_text), 2);
+        std::string shown = out.empty() ? std::string("_") : out;
+        const int maxWidth = display::width() - 16;
+        while (shown.size() > 1 && display::textWidth(shown, 2) > maxWidth) {
+            shown.erase(0, 1);
+        }
+        display::text(8, 34, shown, display::C(display::T_text), 2);
         display::text(8, 58, "INVIO=ok  `=annulla", display::C(display::T_dim), 0);
         display::push();
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <new>
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "Ui.h"
 #include "orbit_compat.h"
 #include "orbit_store/Store.h"
+#include "Navidrome.h"
 
 
 
@@ -42,6 +44,9 @@ struct Entry {
 struct Track {
     std::string name;
     std::string path;
+    std::string title;
+    std::string id;
+    std::string suffix;
 };
 
 struct Album {
@@ -194,6 +199,10 @@ std::string displayName(const std::string& file) {
         return file;
     }
     return file.substr(0, dot);
+}
+
+std::string trackLabel(const Track& track) {
+    return track.title.empty() ? displayName(track.name) : track.title;
 }
 
 std::string fit(const std::string& text, int maxWidth, uint8_t font = 2) {
@@ -465,7 +474,7 @@ void drawPlayer(const Track& track, const Album& album, int index, int count,
     const int colX = 8;
     const int colW = coverX - colX - 8;
 
-    display::text(colX, 26, fit(asciiLabel(displayName(track.name)), colW, 2),
+    display::text(colX, 26, fit(asciiLabel(trackLabel(track)), colW, 2),
                   display::C(display::T_acc), 2);
     const bool running = orbit_audio::active();
     const char* status = paused ? "in pausa" : (running ? "in riproduzione" : "apertura...");
@@ -501,7 +510,10 @@ void setVolumeRelative(int delta) {
     orbit_audio::setVolume(orbit_audio::volume() + delta);
 }
 
-void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIndex) {
+using TrackResolver = std::function<bool(const Track&, std::string&, std::string&)>;
+
+void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIndex,
+               TrackResolver resolver = nullptr) {
     if (tracks.empty()) {
         return;
     }
@@ -517,11 +529,23 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
     bool showError = false;
     bool decoderStuck = false;
     std::string errorTrack;
+    std::string resolveDetail;
     navigation::waitRelease();
 
     for (;;) {
         const Track& track = tracks[index];
         ESP_LOGI(kTag, "riproduco %s", track.path.c_str());
+
+        std::string resolvedPath = track.path;
+        if (resolver) {
+            std::string resolveError;
+            if (!resolver(track, resolvedPath, resolveError)) {
+                showError = true;
+                errorTrack = asciiLabel(trackLabel(track));
+                resolveDetail = resolveError;
+                break;
+            }
+        }
 
         setPaused(false);
         s_stopRequested = false;
@@ -532,7 +556,7 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
             ui::message("Musica", {"!Memoria insufficiente."}, asciiLabel(album.name));
             break;
         }
-        args->path = track.path;
+        args->path = resolvedPath;
         args->stop = &s_stopRequested;
         if (xTaskCreate(playerTask, "orbit_play", kPlayerTaskStack, args,
                         kPlayerTaskPriority, nullptr) != pdPASS) {
@@ -591,16 +615,16 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
             if (s_taskDone) {
                 if (!s_taskOk) {
                     showError = true;
-                    errorTrack = asciiLabel(track.name);
+                    errorTrack = asciiLabel(trackLabel(track));
                 } else {
                     action = 1;
                 }
                 break;
             }
             if (!started && !paused && millis() - startedAt > 6000) {
-                ESP_LOGW(kTag, "timeout avvio %s", track.path.c_str());
+                ESP_LOGW(kTag, "timeout avvio %s", resolvedPath.c_str());
                 showError = true;
-                errorTrack = asciiLabel(track.name);
+                errorTrack = asciiLabel(trackLabel(track));
                 action = 2;
                 break;
             }
@@ -642,7 +666,8 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
         end();
     }
     if (showError && !decoderStuck) {
-        ui::message("Musica", {"!Riproduzione non riuscita.", lastError(), errorTrack},
+        const std::string detail = resolveDetail.empty() ? std::string(lastError()) : resolveDetail;
+        ui::message("Musica", {"!Riproduzione non riuscita.", detail, errorTrack},
                     asciiLabel(album.name));
     }
     if (decoderStuck) {
@@ -734,11 +759,144 @@ void runMusic() {
     menu.run(true);
 }
 
+void drawStatus(const std::string& title, const std::string& line) {
+    display::clear(display::C(display::T_bg));
+    display::header(title, "Navidrome");
+    display::text(8, 42, fit(line, display::width() - 16, 2), display::C(display::T_text), 2);
+    display::push();
+}
+
+void drawDownload(const std::string& title, size_t done, size_t total) {
+    display::clear(display::C(display::T_bg));
+    display::header("Navidrome", fit(asciiLabel(title), 140, 0));
+    display::text(8, 30, "Scarico dal server...", display::C(display::T_text), 2);
+    const float fraction =
+        total > 0 ? std::min(1.0f, static_cast<float>(done) / static_cast<float>(total)) : 0.0f;
+    display::progressBar(8, 48, display::width() - 16, 6, fraction, display::C(display::T_acc));
+    char line[48];
+    if (total > 0) {
+        std::snprintf(line, sizeof(line), "%u%%  %u KB",
+                      static_cast<unsigned>(fraction * 100.0f),
+                      static_cast<unsigned>(done / 1024));
+    } else {
+        std::snprintf(line, sizeof(line), "%u KB", static_cast<unsigned>(done / 1024));
+    }
+    display::text(8, 60, line, display::C(display::T_dim), 0);
+    display::push();
+}
+
+bool downloadTrack(const Track& track, std::string& path, std::string& error) {
+    if (!orbit_store::mountSd()) {
+        error = "microSD non montata.";
+        return false;
+    }
+    const std::string dest = "/sd/navidrome.mp3";
+    const std::string title = trackLabel(track);
+    drawDownload(title, 0, 0);
+    if (!navidromeDownload(track.id, track.suffix, dest,
+                           [title](size_t done, size_t total) {
+                               drawDownload(title, done, total);
+                           },
+                           &error)) {
+        return false;
+    }
+    path = dest;
+    return true;
+}
+
+void playNavidromeTracks(const std::vector<Track>& tracks, const std::string& albumName,
+                         int index) {
+    Album album;
+    album.name = albumName;
+    album.count = static_cast<int>(tracks.size());
+    runPlayer(tracks, album, index, downloadTrack);
+}
+
+void openNavidromeAlbum(const NdAlbum& album) {
+    drawStatus("Navidrome", "Carico i brani...");
+    std::vector<NdSong> songs;
+    std::string error;
+    if (!navidromeAlbumSongs(album.id, songs, &error)) {
+        ui::message("Navidrome", {"!Album non disponibile.", error}, asciiLabel(album.name));
+        return;
+    }
+    if (songs.empty()) {
+        ui::message("Navidrome", {"!Album vuoto."}, asciiLabel(album.name));
+        return;
+    }
+
+    std::vector<Track> tracks;
+    tracks.reserve(songs.size());
+    for (const NdSong& song : songs) {
+        Track track;
+        track.name = song.title;
+        track.title = song.title;
+        track.id = song.id;
+        track.suffix = song.suffix;
+        tracks.push_back(track);
+    }
+    const std::string albumName =
+        album.artist.empty() ? album.name : album.artist + " - " + album.name;
+
+    MenuManager menu(fit(asciiLabel(album.name), display::width() - 24, 2), "Navidrome");
+    for (size_t i = 0; i < songs.size(); ++i) {
+        std::string label = fit(asciiLabel(songs[i].title), display::width() - 78, 2);
+        if (songs[i].duration > 0) {
+            label += "  " + formatTime(static_cast<uint32_t>(songs[i].duration));
+        }
+        menu.addItem(label, "music", [tracks, albumName, i] {
+            playNavidromeTracks(tracks, albumName, static_cast<int>(i));
+        });
+    }
+    menu.setHint("ENTER=riproduci  `=indietro");
+    menu.run(true);
+}
+
+void runNavidrome() {
+    if (!navidromeConfigured()) {
+        ui::message("Navidrome", {"!Server non configurato.", "Impostazioni -> Navidrome"},
+                    "Audio");
+        return;
+    }
+    drawStatus("Navidrome", "Connessione WiFi...");
+    std::string error;
+    if (!orbit_store::ensureWifi(&error)) {
+        ui::message("Navidrome", {"!WiFi non connesso.", error}, "Audio");
+        return;
+    }
+    drawStatus("Navidrome", "Contatto il server...");
+    if (!navidromePing(&error)) {
+        ui::message("Navidrome", {"!Connessione fallita.", error}, "Audio");
+        return;
+    }
+    drawStatus("Navidrome", "Carico gli album...");
+    std::vector<NdAlbum> albums;
+    if (!navidromeAlbums(albums, &error)) {
+        ui::message("Navidrome", {"!Album non disponibili.", error}, "Audio");
+        return;
+    }
+
+    MenuManager menu("Navidrome", "Audio");
+    for (const NdAlbum& album : albums) {
+        const std::string full =
+            album.artist.empty() ? album.name : album.artist + " - " + album.name;
+        const std::string label = fit(asciiLabel(full), display::width() - 46, 2) + " (" +
+                                  std::to_string(album.songCount) + ")";
+        menu.addItem(label, "music", [album] { openNavidromeAlbum(album); });
+    }
+    if (albums.empty()) {
+        menu.addItem("Nessun album", "music", [] {}, false);
+    }
+    menu.setHint("ENTER=album  `=indietro");
+    menu.run(true);
+}
+
 }  
 
 void runMenu() {
     MenuManager menu("Audio", "Home");
     menu.addItem("Musica", "music", [] { runMusic(); });
+    menu.addItem("Navidrome", "wifi", [] { runNavidrome(); });
     menu.setHint("ENTER=apri  `=indietro");
     menu.run(true);
 }

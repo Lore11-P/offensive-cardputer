@@ -86,6 +86,30 @@ void nicknameMenu() {
                 "Impostazioni");
 }
 
+void navidromeMenu() {
+    std::string url = orbit_settings::navidromeUrl();
+    std::string user = orbit_settings::navidromeUser();
+    std::string pass = orbit_settings::navidromePassword();
+    if (!textInput("Navidrome URL", "Impostazioni", url, 96)) {
+        return;
+    }
+    if (!textInput("Navidrome utente", "Impostazioni", user, 47)) {
+        return;
+    }
+    if (!textInput("Navidrome password", "Impostazioni", pass, 95)) {
+        return;
+    }
+    orbit_settings::setNavidrome(url, user, pass);
+    if (orbit_settings::navidromeUrl().empty()) {
+        ui::message("Navidrome", {"Configurazione rimossa."}, "Impostazioni");
+    } else if (orbit_settings::navidromeUser().empty()) {
+        ui::message("Navidrome", {"!Utente mancante.", "Compila URL, utente e password."},
+                    "Impostazioni");
+    } else {
+        ui::message("Navidrome", {"Salvato:", orbit_settings::navidromeUrl()}, "Impostazioni");
+    }
+}
+
 void storageInfo() {
     if (!orbit_store::mountSd()) {
         ui::message("Storage", {"!microSD non montata.", "Inserisci la card."},
@@ -145,6 +169,7 @@ void runSettings() {
     MenuManager menu("Impostazioni", "Home");
     menu.addItem("WiFi", "wifi", [] { runWifiSetup(); });
     menu.addItem("Nickname chat", "chat", [] { nicknameMenu(); });
+    menu.addItem("Navidrome", "wifi", [] { navidromeMenu(); });
     menu.addItem("Tema", "settings", [] { themeMenu(); });
     menu.addItem("Luminosita'", "settings", [] { brightnessMenu(); });
     menu.addItem("Rotazione", "rotate", [] { rotationMenu(); });

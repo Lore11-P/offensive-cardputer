@@ -20,6 +20,23 @@ uint8_t s_brightness = kDefaultBrightness;
 uint8_t s_theme = kDefaultTheme;
 uint8_t s_rotation = kDefaultRotation;
 std::string s_nickname = kDefaultNickname;
+std::string s_navidromeUrl;
+std::string s_navidromeUser;
+std::string s_navidromePassword;
+
+std::string cleanText(const std::string& value, size_t maxLen) {
+    std::string out;
+    out.reserve(value.size());
+    for (char c : value) {
+        if (c >= 0x20 && c < 0x7F && out.size() < maxLen) {
+            out.push_back(c);
+        }
+    }
+    while (!out.empty() && out.back() == ' ') {
+        out.pop_back();
+    }
+    return out;
+}
 
 void save() {
     nvs_handle_t handle = 0;
@@ -31,6 +48,9 @@ void save() {
     nvs_set_u8(handle, "theme", s_theme);
     nvs_set_u8(handle, "rot", s_rotation);
     nvs_set_str(handle, "nick", s_nickname.c_str());
+    nvs_set_str(handle, "nd_url", s_navidromeUrl.c_str());
+    nvs_set_str(handle, "nd_user", s_navidromeUser.c_str());
+    nvs_set_str(handle, "nd_pass", s_navidromePassword.c_str());
     nvs_commit(handle);
     nvs_close(handle);
 }
@@ -55,6 +75,21 @@ void begin() {
         size_t nickLen = sizeof(nick);
         if (nvs_get_str(handle, "nick", nick, &nickLen) == ESP_OK && nick[0] != '\0') {
             s_nickname = nick;
+        }
+        char url[128] = {};
+        size_t urlLen = sizeof(url);
+        if (nvs_get_str(handle, "nd_url", url, &urlLen) == ESP_OK) {
+            s_navidromeUrl = url;
+        }
+        char user[48] = {};
+        size_t userLen = sizeof(user);
+        if (nvs_get_str(handle, "nd_user", user, &userLen) == ESP_OK) {
+            s_navidromeUser = user;
+        }
+        char pass[96] = {};
+        size_t passLen = sizeof(pass);
+        if (nvs_get_str(handle, "nd_pass", pass, &passLen) == ESP_OK) {
+            s_navidromePassword = pass;
         }
         nvs_close(handle);
         return;
@@ -139,6 +174,33 @@ void setNickname(const std::string& value) {
         return;
     }
     s_nickname = clean;
+    save();
+}
+
+std::string navidromeUrl() {
+    return s_navidromeUrl;
+}
+
+std::string navidromeUser() {
+    return s_navidromeUser;
+}
+
+std::string navidromePassword() {
+    return s_navidromePassword;
+}
+
+void setNavidrome(const std::string& url, const std::string& user,
+                  const std::string& password) {
+    std::string cleanUrl = cleanText(url, 120);
+    if (!cleanUrl.empty() && cleanUrl.find("://") == std::string::npos) {
+        cleanUrl = "http://" + cleanUrl;
+    }
+    while (!cleanUrl.empty() && cleanUrl.back() == '/') {
+        cleanUrl.pop_back();
+    }
+    s_navidromeUrl = cleanUrl;
+    s_navidromeUser = cleanText(user, 47);
+    s_navidromePassword = cleanText(password, 95);
     save();
 }
 
