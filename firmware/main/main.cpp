@@ -24,6 +24,14 @@
 #include "orbit_wren/GameRuntime.h"
 #endif
 
+#ifdef ORBIT_DIAG_NAVI
+#include <string>
+#include <vector>
+#include "orbit_audio/Audio.h"
+#include "orbit_store/Store.h"
+#include "Navidrome.h"
+#endif
+
 static const char *TAG = "orbit";
 
 #ifdef ORBIT_DIAG_SELFTEST
@@ -252,6 +260,140 @@ static void diagStore() {
 }
 #endif
 
+#ifdef ORBIT_DIAG_NAVI
+static void diagNaviHeap(const char* step) {
+    ESP_LOGI(TAG, "DIAG navi heap %s free=%u largest=%u", step,
+             static_cast<unsigned>(esp_get_free_heap_size()),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+}
+
+static void diagNaviCredsFile() {
+    const char* path = "/sd/data/creds/navidrome";
+    FILE* file = std::fopen(path, "rb");
+    ESP_LOGI(TAG, "DIAG navi creds file=%d errno=%d", file != nullptr ? 1 : 0, errno);
+    if (file == nullptr) {
+        return;
+    }
+    char line[192];
+    while (std::fgets(line, sizeof(line), file) != nullptr) {
+        std::string text(line);
+        while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
+            text.pop_back();
+        }
+        const size_t eq = text.find('=');
+        if (eq == std::string::npos) {
+            continue;
+        }
+        const std::string key = text.substr(0, eq);
+        const std::string value = text.substr(eq + 1);
+        if (key == "pass") {
+            ESP_LOGI(TAG, "DIAG navi creds passLen=%u",
+                     static_cast<unsigned>(value.size()));
+        } else {
+            ESP_LOGI(TAG, "DIAG navi creds %s=%s", key.c_str(), value.c_str());
+        }
+    }
+    std::fclose(file);
+}
+
+static void diagNavi() {
+    ESP_LOGI(TAG, "DIAG navi start");
+    diagNaviHeap("start");
+
+    const bool sdMounted = orbit_store::mountSd();
+    ESP_LOGI(TAG, "DIAG navi sd=%d", sdMounted ? 1 : 0);
+    diagNaviHeap("sd");
+    diagNaviCredsFile();
+
+    const std::string beforeUrl = orbit_settings::navidromeUrl();
+    const std::string beforeUser = orbit_settings::navidromeUser();
+    const std::string beforePass = orbit_settings::navidromePassword();
+    ESP_LOGI(TAG, "DIAG navi cfg before url=%s user=%s configured=%d passLen=%u",
+             beforeUrl.c_str(), beforeUser.c_str(),
+             orbit_settings::navidromeConfigured() ? 1 : 0,
+             static_cast<unsigned>(beforePass.size()));
+
+    const bool saved = orbit_settings::setNavidrome("http://192.168.1.20:4533",
+                                                    "lore_121", "lorenzo11");
+    ESP_LOGI(TAG, "DIAG navi set=%d", saved ? 1 : 0);
+    const std::string afterUrl = orbit_settings::navidromeUrl();
+    const std::string afterUser = orbit_settings::navidromeUser();
+    const std::string afterPass = orbit_settings::navidromePassword();
+    ESP_LOGI(TAG, "DIAG navi cfg after url=%s user=%s configured=%d passLen=%u",
+             afterUrl.c_str(), afterUser.c_str(),
+             orbit_settings::navidromeConfigured() ? 1 : 0,
+             static_cast<unsigned>(afterPass.size()));
+    diagNaviCredsFile();
+
+    std::string error;
+    const bool wifiOk = orbit_store::ensureWifi(&error);
+    ESP_LOGI(TAG, "DIAG navi wifi=%d err=%s", wifiOk ? 1 : 0, error.c_str());
+    diagNaviHeap("wifi");
+
+    error.clear();
+    const bool pingOk = orbit_audio::navidromePing(&error);
+    ESP_LOGI(TAG, "DIAG navi ping=%d err=%s", pingOk ? 1 : 0, error.c_str());
+    diagNaviHeap("ping");
+
+    std::vector<orbit_audio::NdAlbum> albums;
+    error.clear();
+    const bool albumsOk = orbit_audio::navidromeAlbums(albums, &error);
+    ESP_LOGI(TAG, "DIAG navi albums=%d count=%u err=%s", albumsOk ? 1 : 0,
+             static_cast<unsigned>(albums.size()), error.c_str());
+    if (!albums.empty()) {
+        const orbit_audio::NdAlbum& album = albums.front();
+        ESP_LOGI(TAG, "DIAG navi album0 id=%s name=%s artist=%s songCount=%d",
+                 album.id.c_str(), album.name.c_str(), album.artist.c_str(),
+                 album.songCount);
+    }
+    diagNaviHeap("albums");
+
+    std::vector<orbit_audio::NdSong> songs;
+    if (!albums.empty()) {
+        error.clear();
+        const bool songsOk =
+            orbit_audio::navidromeAlbumSongs(albums.front().id, songs, &error);
+        ESP_LOGI(TAG, "DIAG navi songs=%d count=%u err=%s", songsOk ? 1 : 0,
+                 static_cast<unsigned>(songs.size()), error.c_str());
+        if (!songs.empty()) {
+            const orbit_audio::NdSong& song = songs.front();
+            ESP_LOGI(TAG, "DIAG navi song0 id=%s title=%s suffix=%s duration=%d",
+                     song.id.c_str(), song.title.c_str(), song.suffix.c_str(),
+                     song.duration);
+        }
+        diagNaviHeap("songs");
+    }
+
+    if (!songs.empty()) {
+        const char* dest = "/sd/navidrome.mp3";
+        error.clear();
+        const bool dlOk = orbit_audio::navidromeDownload(
+            songs.front().id, songs.front().suffix, dest,
+            [](size_t done, size_t total) {
+                ESP_LOGI(TAG, "DIAG navi dl %u/%u", static_cast<unsigned>(done),
+                         static_cast<unsigned>(total));
+            },
+            &error);
+        long fileSize = -1;
+        FILE* file = std::fopen(dest, "rb");
+        if (file != nullptr) {
+            std::fseek(file, 0, SEEK_END);
+            fileSize = std::ftell(file);
+            std::fclose(file);
+        }
+        ESP_LOGI(TAG, "DIAG navi download=%d err=%s size=%ld", dlOk ? 1 : 0,
+                 error.c_str(), fileSize);
+        diagNaviHeap("download");
+    }
+
+    ESP_LOGI(TAG, "DIAG navi end");
+    for (;;) {
+        delay(5000);
+        diagNaviHeap("alive");
+    }
+}
+#endif
+
 extern "C" void app_main(void) {
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -293,6 +435,8 @@ extern "C" void app_main(void) {
     orbit_chat::runMenu();
 #elif defined(ORBIT_DIAG_STORE)
     diagStore();
+#elif defined(ORBIT_DIAG_NAVI)
+    diagNavi();
 #else
     orbit_app::runHome();
 #endif

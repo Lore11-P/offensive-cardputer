@@ -1,17 +1,19 @@
 #include "Navidrome.h"
 
+#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
-#include <cJSON.h>
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <esp_log.h>
 #include <esp_random.h>
 #include <mbedtls/md.h>
 
+#include "SubsonicJson.h"
 #include "orbit_settings/Settings.h"
 
 namespace orbit_audio {
@@ -21,7 +23,6 @@ constexpr const char* kTag = "navidrome";
 constexpr const char* kClient = "OrbitOS";
 constexpr const char* kApiVersion = "1.16.1";
 constexpr size_t kMaxJsonBytes = 48 * 1024;
-constexpr size_t kMaxAlbums = 40;
 constexpr size_t kProgressStep = 64 * 1024;
 
 void setError(std::string* error, const std::string& text) {
@@ -47,9 +48,21 @@ std::string md5Hex(const std::string& data) {
     if (info == nullptr ||
         mbedtls_md(info, reinterpret_cast<const uint8_t*>(data.data()), data.size(),
                    digest) != 0) {
+        ESP_LOGE(kTag, "md5 fail info=%d", info != nullptr ? 1 : 0);
         return std::string();
     }
     return hexString(digest, sizeof(digest));
+}
+
+std::string maskUrl(const std::string& url) {
+    const size_t tokenAt = url.find("&t=");
+    const size_t saltAt =
+        tokenAt == std::string::npos ? std::string::npos : url.find("&s=", tokenAt + 3);
+    if (tokenAt == std::string::npos || saltAt == std::string::npos) {
+        return url;
+    }
+    return url.substr(0, tokenAt + 3) + "<" +
+           std::to_string(saltAt - tokenAt - 3) + ">" + url.substr(saltAt);
 }
 
 std::string urlEncode(const std::string& text) {
@@ -75,7 +88,11 @@ std::string authQuery() {
     char salt[17];
     std::snprintf(salt, sizeof(salt), "%08lx",
                   static_cast<unsigned long>(esp_random()));
-    const std::string token = md5Hex(orbit_settings::navidromePassword() + salt);
+    const std::string pass = orbit_settings::navidromePassword();
+    const std::string token = md5Hex(pass + salt);
+    ESP_LOGI(kTag, "auth user=%s passLen=%u salt=%s tokenLen=%u",
+             orbit_settings::navidromeUser().c_str(), static_cast<unsigned>(pass.size()),
+             salt, static_cast<unsigned>(token.size()));
     std::string query = "u=" + urlEncode(orbit_settings::navidromeUser());
     query += "&t=" + token;
     query += "&s=" + std::string(salt);
@@ -103,6 +120,7 @@ std::string endpoint(const char* method, const std::string& extra, bool json = t
 }
 
 bool httpGetText(const std::string& url, std::string& out, std::string* error) {
+    ESP_LOGI(kTag, "GET %s", maskUrl(url).c_str());
     esp_http_client_config_t config = {};
     config.url = url.c_str();
     config.timeout_ms = 15000;
@@ -111,6 +129,7 @@ bool httpGetText(const std::string& url, std::string& out, std::string* error) {
     config.disable_auto_redirect = true;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr) {
+        ESP_LOGE(kTag, "GET init failed");
         setError(error, "Client HTTP non disponibile.");
         return false;
     }
@@ -118,29 +137,56 @@ bool httpGetText(const std::string& url, std::string& out, std::string* error) {
 
     bool ok = false;
     do {
-        if (esp_http_client_open(client, 0) != ESP_OK) {
+        const esp_err_t openErr = esp_http_client_open(client, 0);
+        if (openErr != ESP_OK) {
+            ESP_LOGE(kTag, "GET open err=%s", esp_err_to_name(openErr));
             setError(error, "Server non raggiungibile.");
             break;
         }
-        esp_http_client_fetch_headers(client);
+        const int64_t headers = esp_http_client_fetch_headers(client);
         const int status = esp_http_client_get_status_code(client);
+        ESP_LOGI(kTag, "GET status=%d headers=%ld contentLen=%lld", status,
+                 static_cast<long>(headers),
+                 static_cast<long long>(esp_http_client_get_content_length(client)));
+        if (headers < 0) {
+            ESP_LOGE(kTag, "GET headers err=%ld", static_cast<long>(headers));
+            setError(error, "Server non raggiungibile.");
+            break;
+        }
         if (status != 200) {
+            ESP_LOGW(kTag, "GET HTTP %d", status);
             setError(error, "HTTP " + std::to_string(status));
             break;
         }
         out.clear();
+        if (headers > static_cast<int64_t>(kMaxJsonBytes)) {
+            ESP_LOGW(kTag, "GET too large headers=%ld", static_cast<long>(headers));
+            setError(error, "Risposta troppo grande.");
+            break;
+        }
+        if (headers > 0) {
+            out.reserve(static_cast<size_t>(headers));
+        }
         char buffer[512];
         for (;;) {
             const int read = esp_http_client_read(client, buffer, sizeof(buffer));
             if (read < 0) {
+                ESP_LOGE(kTag, "GET read err=%d", read);
                 setError(error, "Lettura interrotta.");
                 break;
             }
             if (read == 0) {
+                if (!esp_http_client_is_complete_data_received(client)) {
+                    ESP_LOGW(kTag, "GET incomplete bytes=%u", static_cast<unsigned>(out.size()));
+                    setError(error, "Lettura interrotta.");
+                    break;
+                }
+                ESP_LOGI(kTag, "GET eof bytes=%u", static_cast<unsigned>(out.size()));
                 ok = true;
                 break;
             }
             if (out.size() + static_cast<size_t>(read) > kMaxJsonBytes) {
+                ESP_LOGW(kTag, "GET too large bytes=%u", static_cast<unsigned>(out.size()));
                 setError(error, "Risposta troppo grande.");
                 break;
             }
@@ -154,40 +200,6 @@ bool httpGetText(const std::string& url, std::string& out, std::string* error) {
         out.clear();
     }
     return ok;
-}
-
-std::string jsonString(const cJSON* object, const char* key) {
-    if (object == nullptr) {
-        return std::string();
-    }
-    const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-    return cJSON_IsString(item) && item->valuestring != nullptr ? item->valuestring
-                                                                 : std::string();
-}
-
-int jsonInt(const cJSON* object, const char* key) {
-    if (object == nullptr) {
-        return 0;
-    }
-    const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-    return cJSON_IsNumber(item) ? static_cast<int>(item->valuedouble) : 0;
-}
-
-bool parseEnvelope(const cJSON* root, const cJSON** response, std::string* error) {
-    const cJSON* envelope = cJSON_GetObjectItemCaseSensitive(root, "subsonic-response");
-    if (!cJSON_IsObject(envelope)) {
-        setError(error, "Risposta non Subsonic.");
-        return false;
-    }
-    const cJSON* status = cJSON_GetObjectItemCaseSensitive(envelope, "status");
-    if (!cJSON_IsString(status) || std::strcmp(status->valuestring, "ok") != 0) {
-        const cJSON* detail = cJSON_GetObjectItemCaseSensitive(envelope, "error");
-        const std::string message = jsonString(detail, "message");
-        setError(error, message.empty() ? "Richiesta rifiutata dal server." : message);
-        return false;
-    }
-    *response = envelope;
-    return true;
 }
 
 }  
@@ -206,15 +218,7 @@ bool navidromePing(std::string* error) {
     if (!httpGetText(endpoint("ping", ""), body, error)) {
         return false;
     }
-    cJSON* root = cJSON_Parse(body.c_str());
-    if (root == nullptr) {
-        setError(error, "Risposta JSON non valida.");
-        return false;
-    }
-    const cJSON* response = nullptr;
-    const bool ok = parseEnvelope(root, &response, error);
-    cJSON_Delete(root);
-    return ok;
+    return subsonic::parsePing(body, error);
 }
 
 bool navidromeAlbums(std::vector<NdAlbum>& out, std::string* error) {
@@ -222,41 +226,13 @@ bool navidromeAlbums(std::vector<NdAlbum>& out, std::string* error) {
         setError(error, "Navidrome non configurato.");
         return false;
     }
-    const std::string query =
-        "type=alphabeticalByName&size=" + std::to_string(kMaxAlbums) + "&offset=0";
+    const std::string query = "type=alphabeticalByName&size=" +
+                              std::to_string(subsonic::kMaxAlbums) + "&offset=0";
     std::string body;
     if (!httpGetText(endpoint("getAlbumList2", query), body, error)) {
         return false;
     }
-    cJSON* root = cJSON_Parse(body.c_str());
-    if (root == nullptr) {
-        setError(error, "Risposta JSON non valida.");
-        return false;
-    }
-    const cJSON* response = nullptr;
-    const bool ok = parseEnvelope(root, &response, error);
-    if (ok) {
-        out.clear();
-        const cJSON* list = cJSON_GetObjectItemCaseSensitive(response, "albumList2");
-        const cJSON* albums = cJSON_GetObjectItemCaseSensitive(list, "album");
-        const cJSON* item = nullptr;
-        cJSON_ArrayForEach(item, albums) {
-            if (out.size() >= kMaxAlbums) {
-                break;
-            }
-            NdAlbum album;
-            album.id = jsonString(item, "id");
-            album.name = jsonString(item, "name");
-            album.artist = jsonString(item, "artist");
-            album.songCount = jsonInt(item, "songCount");
-            if (album.id.empty() || album.name.empty()) {
-                continue;
-            }
-            out.push_back(album);
-        }
-    }
-    cJSON_Delete(root);
-    return ok;
+    return subsonic::parseAlbums(body, out, error);
 }
 
 bool navidromeAlbumSongs(const std::string& albumId, std::vector<NdSong>& out,
@@ -269,37 +245,8 @@ bool navidromeAlbumSongs(const std::string& albumId, std::vector<NdSong>& out,
     if (!httpGetText(endpoint("getAlbum", "id=" + urlEncode(albumId)), body, error)) {
         return false;
     }
-    cJSON* root = cJSON_Parse(body.c_str());
-    if (root == nullptr) {
-        setError(error, "Risposta JSON non valida.");
-        return false;
-    }
-    const cJSON* response = nullptr;
-    const bool ok = parseEnvelope(root, &response, error);
-    if (ok) {
-        out.clear();
-        const cJSON* album = cJSON_GetObjectItemCaseSensitive(response, "album");
-        const cJSON* songs = cJSON_GetObjectItemCaseSensitive(album, "song");
-        const cJSON* item = nullptr;
-        cJSON_ArrayForEach(item, songs) {
-            NdSong song;
-            song.id = jsonString(item, "id");
-            song.title = jsonString(item, "title");
-            song.suffix = jsonString(item, "suffix");
-            song.duration = jsonInt(item, "duration");
-            if (song.id.empty()) {
-                continue;
-            }
-            if (song.title.empty()) {
-                song.title = "Senza titolo";
-            }
-            out.push_back(song);
-        }
-    }
-    cJSON_Delete(root);
-    return ok;
+    return subsonic::parseAlbumSongs(body, out, error);
 }
-
 bool navidromeDownload(const std::string& songId, const std::string& suffix,
                        const std::string& destPath,
                        const std::function<void(size_t, size_t)>& progress,
@@ -321,6 +268,7 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
 
     esp_http_client_config_t config = {};
     const std::string url = endpoint("stream", extra, false);
+    ESP_LOGI(kTag, "STREAM %s", maskUrl(url).c_str());
     config.url = url.c_str();
     config.timeout_ms = 30000;
     config.buffer_size = 2048;
@@ -328,6 +276,7 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
     config.disable_auto_redirect = true;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr) {
+        ESP_LOGE(kTag, "STREAM init failed");
         setError(error, "Client HTTP non disponibile.");
         return false;
     }
@@ -336,20 +285,31 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
     FILE* file = nullptr;
     bool ok = false;
     do {
-        if (esp_http_client_open(client, 0) != ESP_OK) {
+        const esp_err_t openErr = esp_http_client_open(client, 0);
+        if (openErr != ESP_OK) {
+            ESP_LOGE(kTag, "STREAM open err=%s", esp_err_to_name(openErr));
             setError(error, "Server non raggiungibile.");
             break;
         }
-        esp_http_client_fetch_headers(client);
+        const int64_t headers = esp_http_client_fetch_headers(client);
         const int status = esp_http_client_get_status_code(client);
+        const int64_t contentLength = esp_http_client_get_content_length(client);
+        ESP_LOGI(kTag, "STREAM status=%d headers=%ld contentLen=%lld", status,
+                 static_cast<long>(headers), static_cast<long long>(contentLength));
+        if (headers < 0) {
+            ESP_LOGE(kTag, "STREAM headers err=%ld", static_cast<long>(headers));
+            setError(error, "Server non raggiungibile.");
+            break;
+        }
         if (status != 200) {
+            ESP_LOGW(kTag, "STREAM HTTP %d", status);
             setError(error, "HTTP " + std::to_string(status));
             break;
         }
-        const int64_t contentLength = esp_http_client_get_content_length(client);
         const size_t total = contentLength > 0 ? static_cast<size_t>(contentLength) : 0;
         file = std::fopen(destPath.c_str(), "wb");
         if (file == nullptr) {
+            ESP_LOGE(kTag, "STREAM fopen failed errno=%d", errno);
             setError(error, "microSD non scrivibile.");
             break;
         }
@@ -360,15 +320,35 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
         for (;;) {
             const int read = esp_http_client_read(client, buffer, sizeof(buffer));
             if (read < 0) {
+                ESP_LOGE(kTag, "STREAM read err=%d done=%u", read,
+                         static_cast<unsigned>(done));
                 setError(error, "Download interrotto.");
                 break;
             }
             if (read == 0) {
+                if (!esp_http_client_is_complete_data_received(client)) {
+                    ESP_LOGW(kTag, "STREAM incomplete done=%u", static_cast<unsigned>(done));
+                    setError(error, "Download interrotto.");
+                    break;
+                }
                 readOk = true;
                 break;
             }
+            if (done == 0) {
+                const unsigned char* head = reinterpret_cast<const unsigned char*>(buffer);
+                const bool id3 = read >= 3 && head[0] == 'I' && head[1] == 'D' && head[2] == '3';
+                const bool frame = read >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0;
+                if (!id3 && !frame) {
+                    ESP_LOGW(kTag, "STREAM not mp3 first=%02x %02x", head[0],
+                             read >= 2 ? head[1] : 0);
+                    setError(error, "Brano non disponibile.");
+                    break;
+                }
+            }
             if (std::fwrite(buffer, 1, static_cast<size_t>(read), file) !=
                 static_cast<size_t>(read)) {
+                ESP_LOGE(kTag, "STREAM fwrite failed errno=%d done=%u", errno,
+                         static_cast<unsigned>(done));
                 setError(error, "Scrittura su microSD fallita.");
                 break;
             }
@@ -378,6 +358,8 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
                 progress(done, total);
             }
         }
+        ESP_LOGI(kTag, "STREAM eof readOk=%d done=%u total=%u", readOk ? 1 : 0,
+                 static_cast<unsigned>(done), static_cast<unsigned>(total));
         if (readOk && done == 0) {
             setError(error, "Stream vuoto.");
         } else if (readOk) {

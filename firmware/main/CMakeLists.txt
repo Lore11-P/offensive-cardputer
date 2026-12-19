@@ -22,3 +22,10 @@ option(ORBIT_DIAG_CHAT "Auto-test della chat BLE all'avvio" OFF)
 if (ORBIT_DIAG_CHAT)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE ORBIT_DIAG_CHAT=1)
 endif()
+
+option(ORBIT_DIAG_NAVI "Auto-test seriale del client Navidrome" OFF)
+if (ORBIT_DIAG_NAVI)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE ORBIT_DIAG_NAVI=1)
+  target_include_directories(${COMPONENT_LIB} PRIVATE
+                             "${CMAKE_CURRENT_SOURCE_DIR}/../components/orbit_audio/src")
+endif()

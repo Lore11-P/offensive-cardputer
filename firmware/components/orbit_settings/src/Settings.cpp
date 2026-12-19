@@ -18,6 +18,7 @@ constexpr const char* kTag = "settings";
 constexpr const char* kNamespace = "orbit-cfg";
 constexpr const char* kCredsDir = "/sd/data/creds";
 constexpr const char* kCredsPath = "/sd/data/creds/navidrome";
+constexpr const char* kCredsTmpPath = "/sd/data/creds/navidrome.tmp";
 constexpr uint8_t kDefaultBrightness = 128;
 constexpr uint8_t kDefaultTheme = 0;
 constexpr uint8_t kDefaultRotation = 0;  
@@ -63,7 +64,10 @@ void applyCredsLine(const std::string& line, std::string& url, std::string& user
     if (eq == std::string::npos) {
         return;
     }
-    const std::string key = line.substr(0, eq);
+    std::string key = line.substr(0, eq);
+    if (key.size() >= 3 && key.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+        key.erase(0, 3);
+    }
     std::string value = line.substr(eq + 1);
     while (!value.empty() && (value.back() == '\r' || value.back() == '\n')) {
         value.pop_back();
@@ -91,12 +95,21 @@ bool writeNavidromeFile() {
     if (!orbit_store::mountSd() || !ensureCredsDir()) {
         return false;
     }
-    FILE* file = std::fopen(kCredsPath, "wb");
+    const std::string content = "url=" + s_navidromeUrl + "\nuser=" + s_navidromeUser +
+                                "\npass=" + s_navidromePassword + "\n";
+    FILE* file = std::fopen(kCredsTmpPath, "wb");
+    if (file != nullptr) {
+        const bool written = std::fwrite(content.data(), 1, content.size(), file) == content.size();
+        const bool closed = std::fclose(file) == 0;
+        if (written && closed && std::rename(kCredsTmpPath, kCredsPath) == 0) {
+            return true;
+        }
+        std::remove(kCredsTmpPath);
+    }
+    file = std::fopen(kCredsPath, "wb");
     if (file == nullptr) {
         return false;
     }
-    const std::string content = "url=" + s_navidromeUrl + "\nuser=" + s_navidromeUser +
-                                "\npass=" + s_navidromePassword + "\n";
     const bool written = std::fwrite(content.data(), 1, content.size(), file) == content.size();
     const bool closed = std::fclose(file) == 0;
     return written && closed;
@@ -109,9 +122,9 @@ bool removeNavidromeFile() {
     return std::remove(kCredsPath) == 0 || errno == ENOENT;
 }
 
-void loadNavidromeFromSd() {
+bool loadNavidromeFromSd() {
     if (!orbit_store::mountSd()) {
-        return;
+        return false;
     }
     ensureCredsDir();
     FILE* file = std::fopen(kCredsPath, "rb");
@@ -119,7 +132,7 @@ void loadNavidromeFromSd() {
         if (errno == ENOENT && !s_navidromeUrl.empty() && !s_navidromeUser.empty()) {
             writeNavidromeFile();
         }
-        return;
+        return true;
     }
     std::string url;
     std::string user;
@@ -129,17 +142,21 @@ void loadNavidromeFromSd() {
         applyCredsLine(line, url, user, pass);
     }
     std::fclose(file);
-    s_navidromeUrl = url;
-    s_navidromeUser = user;
-    s_navidromePassword = pass;
+    if (!url.empty() || !user.empty()) {
+        s_navidromeUrl = url;
+        s_navidromeUser = user;
+        s_navidromePassword = pass;
+    }
+    return true;
 }
 
 void ensureNavidromeLoaded() {
     if (s_sdLoaded) {
         return;
     }
-    s_sdLoaded = true;
-    loadNavidromeFromSd();
+    if (loadNavidromeFromSd()) {
+        s_sdLoaded = true;
+    }
 }
 
 void save() {

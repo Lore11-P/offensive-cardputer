@@ -158,10 +158,12 @@ void navidromeSetup() {
             return;
         }
         if (url.find_first_not_of(' ') != std::string::npos &&
-            user.find_first_not_of(' ') != std::string::npos) {
+            user.find_first_not_of(' ') != std::string::npos &&
+            pass.find_first_not_of(' ') != std::string::npos) {
             break;
         }
-        ui::message("Navidrome", {"!URL e utente obbligatori.", "Compila i campi e riprova."},
+        ui::message("Navidrome",
+                    {"!URL, utente e password obbligatori.", "Compila i campi e riprova."},
                     "Impostazioni");
     }
     if (orbit_settings::setNavidrome(url, user, pass)) {

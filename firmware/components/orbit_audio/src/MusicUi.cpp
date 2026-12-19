@@ -33,7 +33,7 @@ constexpr int kMaxTracks = 150;
 constexpr size_t kMaxDirEntries = 256;
 constexpr int kCoverSide = 64;
 constexpr size_t kCoverBytes = static_cast<size_t>(kCoverSide) * kCoverSide * 2;
-constexpr uint32_t kPlayerTaskStack = 32 * 1024;  
+constexpr uint32_t kPlayerTaskStack = 16 * 1024;  
 constexpr UBaseType_t kPlayerTaskPriority = 5;
 
 struct Entry {
@@ -844,7 +844,7 @@ void openNavidromeAlbum(const NdAlbum& album) {
         if (songs[i].duration > 0) {
             label += "  " + formatTime(static_cast<uint32_t>(songs[i].duration));
         }
-        menu.addItem(label, "music", [tracks, albumName, i] {
+        menu.addItem(label, "music", [&tracks, &albumName, i] {
             playNavidromeTracks(tracks, albumName, static_cast<int>(i));
         });
     }

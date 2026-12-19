@@ -16,6 +16,7 @@
 #include <esp_log.h>
 
 #include "AdsbParse.h"
+#include "AirportsData.h"
 #include "Display.h"
 #include "Navigation.h"
 #include "ToolsInternal.h"
@@ -58,9 +59,17 @@ enum class ConfigLoad {
     Unavailable
 };
 
+struct AirportView {
+    char code[4] = {};
+    uint8_t rank = 2;
+    float dst = 0.0f;
+    float dir = 0.0f;
+};
+
 struct RadarState {
     Config cfg;
     std::vector<adsb::Plane> planes;
+    std::vector<AirportView> airports;
     int sel = 0;
     std::string status;
     uint16_t statusColor = 0;
@@ -381,6 +390,77 @@ bool httpGetAdsb(const Config& cfg, std::string& out, std::string& error, int& h
     return ok;
 }
 
+void loadAirports(RadarState& st) {
+    st.airports.clear();
+    const size_t maxInRange = 64;
+    const float span = st.cfg.dist / 60.0f + 0.05f;
+    const int32_t minLat = static_cast<int32_t>(std::lround((st.cfg.lat - span) * 100000.0f));
+    const int32_t maxLat = static_cast<int32_t>(std::lround((st.cfg.lat + span) * 100000.0f));
+    size_t lo = 0;
+    size_t hi = adsb::kAirportCount;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (adsb::kAirports[mid].lat < minLat) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    for (size_t i = lo; i < adsb::kAirportCount && adsb::kAirports[i].lat <= maxLat; ++i) {
+        const adsb::AirportRec& rec = adsb::kAirports[i];
+        const float lat = static_cast<float>(rec.lat) / 100000.0f;
+        const float lon = static_cast<float>(rec.lon) / 100000.0f;
+        float dist = 0.0f;
+        float bearing = 0.0f;
+        adsb::detail::geoDistanceBearing(st.cfg.lat, st.cfg.lon, lat, lon, dist, bearing);
+        if (!std::isfinite(dist) || !std::isfinite(bearing) || dist > static_cast<float>(st.cfg.dist)) {
+            continue;
+        }
+        AirportView view;
+        view.code[0] = rec.code[0];
+        view.code[1] = rec.code[1];
+        view.code[2] = rec.code[2];
+        view.code[3] = '\0';
+        view.rank = rec.rank;
+        view.dst = dist;
+        view.dir = bearing;
+        st.airports.push_back(view);
+        if (st.airports.size() >= maxInRange) {
+            break;
+        }
+    }
+    std::sort(st.airports.begin(), st.airports.end(),
+              [](const AirportView& a, const AirportView& b) { return a.dst < b.dst; });
+}
+
+bool blipPoint(const Config& cfg, float dst, float dir, int& x, int& y) {
+    if (!std::isfinite(dst) || !std::isfinite(dir)) {
+        return false;
+    }
+    float frac = dst / static_cast<float>(cfg.dist);
+    if (frac < 0.0f) {
+        frac = 0.0f;
+    }
+    if (frac > 1.0f) {
+        frac = 1.0f;
+    }
+    const float angle = dir * kDegToRad;
+    x = kRadarCx + static_cast<int>(std::lround(std::sin(angle) * frac * kRadarRadius));
+    y = kRadarCy - static_cast<int>(std::lround(std::cos(angle) * frac * kRadarRadius));
+    return true;
+}
+
+struct LabelRect {
+    int x0;
+    int y0;
+    int x1;
+    int y1;
+};
+
+bool overlaps(const LabelRect& a, const LabelRect& b) {
+    return !(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0);
+}
+
 uint16_t altitudeColor(const adsb::Plane& plane) {
     if (plane.ground) {
         return display::C(display::T_dim);
@@ -485,6 +565,67 @@ void drawRadar(const RadarState& st) {
     const int panelWidth = panelRight - kPanelX;
     const int footerTop = display::height() - 12;
     g.drawFastVLine(kPanelX - 4, 24, footerTop - 26, display::C(display::T_line));
+
+    const uint16_t airportColor = display::C(display::T_sec);
+    std::vector<LabelRect> blocked;
+    for (const adsb::Plane& plane : st.planes) {
+        int px = 0;
+        int py = 0;
+        if (blipPoint(st.cfg, plane.dst, plane.dir, px, py)) {
+            blocked.push_back({px - 3, py - 3, px + 4, py + 4});
+        }
+    }
+    for (const AirportView& ap : st.airports) {
+        int x = 0;
+        int y = 0;
+        if (!blipPoint(st.cfg, ap.dst, ap.dir, x, y)) {
+            continue;
+        }
+        g.drawRect(x - 1, y - 1, 3, 3, airportColor);
+        g.drawPixel(x, y, airportColor);
+    }
+    const int radarMinX = kRadarCx - kRadarRadius;
+    const int radarMaxX = kRadarCx + kRadarRadius;
+    const int radarMinY = kRadarCy - kRadarRadius;
+    for (const AirportView& ap : st.airports) {
+        if (ap.rank > 1) {
+            continue;
+        }
+        int x = 0;
+        int y = 0;
+        if (!blipPoint(st.cfg, ap.dst, ap.dir, x, y)) {
+            continue;
+        }
+        const std::string code(ap.code);
+        const int w = display::textWidth(code, 0);
+        int tx = x + 4;
+        if (tx + w > radarMaxX) {
+            tx = x - 4 - w;
+        }
+        if (tx < radarMinX) {
+            tx = radarMinX;
+        }
+        if (tx + w > radarMaxX) {
+            tx = radarMaxX - w;
+        }
+        int ty = y - 4;
+        if (ty < radarMinY) {
+            ty = y + 3;
+        }
+        const LabelRect box{tx - 1, ty - 1, tx + w + 1, ty + 8};
+        bool clash = false;
+        for (const LabelRect& b : blocked) {
+            if (overlaps(box, b)) {
+                clash = true;
+                break;
+            }
+        }
+        if (clash) {
+            continue;
+        }
+        blocked.push_back(box);
+        display::text(tx, ty, code, display::C(display::T_dim), 0);
+    }
 
     const adsb::Plane* selected = nullptr;
     if (st.sel >= 0 && st.sel < static_cast<int>(st.planes.size())) {
@@ -753,6 +894,7 @@ void adsbRadar() {
     navigation::waitRelease();
     RadarState st;
     st.cfg = cfg;
+    loadAirports(st);
     requestUpdate(st);
     uint16_t lastBattery = display::batterySignature();
     uint32_t lastStatus = millis();
@@ -801,6 +943,7 @@ void adsbRadar() {
             lastStatus = millis();
         } else if (ev.type == navigation::Event::Text && (ev.ch == 'c' || ev.ch == 'C')) {
             editConfig(st.cfg);
+            loadAirports(st);
             drawRadar(st);
             display::push();
             manualUpdate(st);
