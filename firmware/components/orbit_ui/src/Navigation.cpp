@@ -12,6 +12,13 @@ namespace {
 
 KeyState s_last;
 PendingKeys s_pending;
+#ifdef ORBIT_DIAG_REMOTE
+constexpr size_t kRemoteMax = 32;
+EventData s_remote[kRemoteMax];
+size_t s_remoteHead = 0;
+size_t s_remoteCount = 0;
+portMUX_TYPE s_remoteMux = portMUX_INITIALIZER_UNLOCKED;
+#endif
 char s_held[kMaxKeys] = {};
 int s_heldCount = 0;
 bool s_enter = false;
@@ -99,6 +106,23 @@ void update() {
 }
 
 EventData poll() {
+#ifdef ORBIT_DIAG_REMOTE
+    {
+        EventData remote = {};
+        bool has = false;
+        taskENTER_CRITICAL(&s_remoteMux);
+        if (s_remoteCount > 0) {
+            remote = s_remote[s_remoteHead];
+            s_remoteHead = (s_remoteHead + 1) % kRemoteMax;
+            --s_remoteCount;
+            has = true;
+        }
+        taskEXIT_CRITICAL(&s_remoteMux);
+        if (has) {
+            return remote;
+        }
+    }
+#endif
     drain();
     const KeyState cur = sample();
     const EventData ev = stepKeys(s_last, cur, s_pending);
@@ -143,5 +167,17 @@ void waitRelease() {
         delay(10);
     }
 }
+
+#ifdef ORBIT_DIAG_REMOTE
+void inject(Event type, char ch) {
+    taskENTER_CRITICAL(&s_remoteMux);
+    if (s_remoteCount < kRemoteMax) {
+        s_remote[(s_remoteHead + s_remoteCount) % kRemoteMax].type = type;
+        s_remote[(s_remoteHead + s_remoteCount) % kRemoteMax].ch = ch;
+        ++s_remoteCount;
+    }
+    taskEXIT_CRITICAL(&s_remoteMux);
+}
+#endif
 
 }  

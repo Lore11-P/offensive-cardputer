@@ -42,4 +42,8 @@ bool backtickPressed();
 
 void waitRelease();
 
+#ifdef ORBIT_DIAG_REMOTE
+void inject(Event type, char ch = 0);
+#endif
+
 }  

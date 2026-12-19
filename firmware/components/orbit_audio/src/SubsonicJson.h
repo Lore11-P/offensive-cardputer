@@ -12,7 +12,7 @@
 namespace orbit_audio {
 namespace subsonic {
 
-constexpr size_t kMaxAlbums = 40;
+constexpr size_t kMaxAlbums = 30;
 
 inline void setError(std::string* error, const std::string& text) {
     if (error != nullptr) {
@@ -387,10 +387,10 @@ inline bool parseArray(const char*& p, const char* end, F&& onElem) {
 }
 
 template <typename Extra>
-inline bool parseEnvelope(const std::string& body, std::string* error, Extra&& extra) {
-    const char* p = body.data();
-    const char* end = p + body.size();
-    if (body.size() >= 3 && static_cast<unsigned char>(p[0]) == 0xEF &&
+inline bool parseEnvelope(const char* data, size_t size, std::string* error, Extra&& extra) {
+    const char* p = data;
+    const char* end = p + size;
+    if (size >= 3 && static_cast<unsigned char>(p[0]) == 0xEF &&
         static_cast<unsigned char>(p[1]) == 0xBB && static_cast<unsigned char>(p[2]) == 0xBF) {
         p += 3;
     }
@@ -432,17 +432,17 @@ inline bool parseEnvelope(const std::string& body, std::string* error, Extra&& e
     return true;
 }
 
-inline bool parsePing(const std::string& body, std::string* error) {
-    return parseEnvelope(body, error, [](const std::string&, const char*& q, const char* end) {
+inline bool parsePing(const char* data, size_t size, std::string* error) {
+    return parseEnvelope(data, size, error, [](const std::string&, const char*& q, const char* end) {
         return skipValue(q, end, 1);
     });
 }
 
-inline bool parseAlbums(const std::string& body, std::vector<NdAlbum>& out,
+inline bool parseAlbums(const char* data, size_t size, std::vector<NdAlbum>& out,
                         std::string* error) {
     std::vector<NdAlbum> parsed;
     const bool ok =
-        parseEnvelope(body, error,
+        parseEnvelope(data, size, error,
                       [&](const std::string& k, const char*& r, const char* end) -> bool {
                           if (k != "albumList2") {
                               return skipValue(r, end, 1);
@@ -493,11 +493,11 @@ inline bool parseAlbums(const std::string& body, std::vector<NdAlbum>& out,
     return true;
 }
 
-inline bool parseAlbumSongs(const std::string& body, std::vector<NdSong>& out,
+inline bool parseAlbumSongs(const char* data, size_t size, std::vector<NdSong>& out,
                             std::string* error) {
     std::vector<NdSong> parsed;
     const bool ok =
-        parseEnvelope(body, error,
+        parseEnvelope(data, size, error,
                       [&](const std::string& k, const char*& r, const char* end) -> bool {
                           if (k != "album") {
                               return skipValue(r, end, 1);

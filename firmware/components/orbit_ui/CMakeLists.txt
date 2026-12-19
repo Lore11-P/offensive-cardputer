@@ -8,3 +8,7 @@ idf_component_register(
   INCLUDE_DIRS "include"
   REQUIRES lgfx orbit_hal driver esp_timer heap
 )
+
+if(ORBIT_DIAG_REMOTE)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE ORBIT_DIAG_REMOTE=1)
+endif()

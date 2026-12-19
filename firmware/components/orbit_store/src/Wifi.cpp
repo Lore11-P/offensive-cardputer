@@ -102,11 +102,18 @@ bool loadNucleoCredentials(std::string& ssid, std::string& password) {
 }
 
 void syncClock() {
+    static bool s_sntpStarted = false;
     setenv("TZ", "UTC0", 1);
     tzset();
-    esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
-    esp_sntp_setservername(0, "pool.ntp.org");
-    esp_sntp_init();
+    if (std::time(nullptr) > 1700000000) {
+        return;
+    }
+    if (!s_sntpStarted) {
+        esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
+        esp_sntp_setservername(0, "pool.ntp.org");
+        esp_sntp_init();
+        s_sntpStarted = true;
+    }
     for (int i = 0; i < 150; ++i) {
         if (std::time(nullptr) > 1700000000) {
             ESP_LOGI(kTag, "orologio sincronizzato");

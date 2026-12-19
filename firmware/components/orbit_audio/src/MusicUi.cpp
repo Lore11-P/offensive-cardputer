@@ -33,7 +33,7 @@ constexpr int kMaxTracks = 150;
 constexpr size_t kMaxDirEntries = 256;
 constexpr int kCoverSide = 64;
 constexpr size_t kCoverBytes = static_cast<size_t>(kCoverSide) * kCoverSide * 2;
-constexpr uint32_t kPlayerTaskStack = 16 * 1024;  
+constexpr uint32_t kPlayerTaskStack = 24 * 1024;  
 constexpr UBaseType_t kPlayerTaskPriority = 5;
 
 struct Entry {
@@ -790,14 +790,21 @@ bool downloadTrack(const Track& track, std::string& path, std::string& error) {
         error = "microSD non montata.";
         return false;
     }
+    std::string wifiError;
+    if (!orbit_store::ensureWifi(&wifiError)) {
+        error = wifiError.empty() ? "WiFi non connesso." : wifiError;
+        return false;
+    }
     const std::string dest = "/sd/navidrome.mp3";
     const std::string title = trackLabel(track);
     drawDownload(title, 0, 0);
-    if (!navidromeDownload(track.id, track.suffix, dest,
-                           [title](size_t done, size_t total) {
-                               drawDownload(title, done, total);
-                           },
-                           &error)) {
+    const bool ok = navidromeDownload(track.id, track.suffix, dest,
+                                      [title](size_t done, size_t total) {
+                                          drawDownload(title, done, total);
+                                      },
+                                      &error);
+    orbit_store::wifiShutdownDriver();
+    if (!ok) {
         return false;
     }
     path = dest;
@@ -852,6 +859,12 @@ void openNavidromeAlbum(const NdAlbum& album) {
     menu.run(true);
 }
 
+struct NaviWifiGuard {
+    ~NaviWifiGuard() {
+        orbit_store::wifiShutdownDriver();
+    }
+};
+
 void runNavidrome() {
     if (!navidromeConfigured()) {
         ui::message("Navidrome", {"!Server non configurato.", "Impostazioni -> Navidrome"},
@@ -864,6 +877,7 @@ void runNavidrome() {
         ui::message("Navidrome", {"!WiFi non connesso.", error}, "Audio");
         return;
     }
+    NaviWifiGuard wifiGuard;
     drawStatus("Navidrome", "Contatto il server...");
     if (!navidromePing(&error)) {
         ui::message("Navidrome", {"!Connessione fallita.", error}, "Audio");

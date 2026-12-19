@@ -13,6 +13,7 @@
 
 #include "driver/usb_serial_jtag.h"
 #include "esp_vfs_fat.h"
+#include "Navigation.h"
 #include "orbit_hal/battery.h"
 #include "orbit_store/Store.h"
 #include "orbit_wren/GameRuntime.h"
@@ -120,6 +121,40 @@ void cmdRun(const char* arg) {
     reply("esito: %s", orbit_wren::runGame(path) ? "ok" : "errore");
 }
 
+#ifdef ORBIT_DIAG_REMOTE
+void cmdKey(const char* arg) {
+    while (*arg == ' ') {
+        ++arg;
+    }
+    if (std::strcmp(arg, "up") == 0) {
+        navigation::inject(navigation::Event::Up);
+    } else if (std::strcmp(arg, "down") == 0) {
+        navigation::inject(navigation::Event::Down);
+    } else if (std::strcmp(arg, "left") == 0) {
+        navigation::inject(navigation::Event::Left);
+    } else if (std::strcmp(arg, "right") == 0) {
+        navigation::inject(navigation::Event::Right);
+    } else if (std::strcmp(arg, "enter") == 0 || std::strcmp(arg, "select") == 0) {
+        navigation::inject(navigation::Event::Select);
+    } else if (std::strcmp(arg, "back") == 0 || std::strcmp(arg, "esc") == 0) {
+        navigation::inject(navigation::Event::Back);
+    } else if (arg[0] != '\0' && arg[1] == '\0') {
+        navigation::inject(navigation::Event::Text, arg[0]);
+    } else {
+        reply("uso: key up|down|left|right|enter|back|<char>");
+        return;
+    }
+    reply("key ok");
+}
+
+void cmdType(const char* arg) {
+    for (; *arg != '\0'; ++arg) {
+        navigation::inject(navigation::Event::Text, *arg);
+    }
+    reply("type ok");
+}
+#endif
+
 void handleLine(const char* line) {
     if (line[0] == '\0') {
         return;
@@ -140,6 +175,12 @@ void handleLine(const char* line) {
         cmdRun(line + 4);
     } else if (std::strcmp(line, "run") == 0) {
         reply("uso: run <nome|path>");
+#ifdef ORBIT_DIAG_REMOTE
+    } else if (std::strncmp(line, "key ", 4) == 0) {
+        cmdKey(line + 4);
+    } else if (std::strncmp(line, "type ", 5) == 0) {
+        cmdType(line + 5);
+#endif
     } else if (std::strcmp(line, "reboot") == 0) {
         reply("riavvio");
         esp_restart();

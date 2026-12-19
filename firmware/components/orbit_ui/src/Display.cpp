@@ -2,6 +2,9 @@
 
 #include "orbit_compat.h"
 #include <esp_heap_caps.h>
+#ifdef ORBIT_DIAG_REMOTE
+#include <esp_log.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -469,11 +472,17 @@ int textHeight(uint8_t font) {
 }
 
 void text(int x, int y, const std::string& s, uint16_t color, uint8_t font) {
+#ifdef ORBIT_DIAG_REMOTE
+    ESP_LOGI("uiview", "T x=%d y=%d f=%u: %s", x, y, static_cast<unsigned>(font), s.c_str());
+#endif
     drawSpan(x, y, s.data(), s.size(), color, font);
 }
 
 void text(int x, int y, const char* s, uint16_t color, uint8_t font) {
     if (s != nullptr) {
+#ifdef ORBIT_DIAG_REMOTE
+        ESP_LOGI("uiview", "T x=%d y=%d f=%u: %s", x, y, static_cast<unsigned>(font), s);
+#endif
         drawSpan(x, y, s, std::strlen(s), color, font);
     }
 }
@@ -753,6 +762,9 @@ void textClipped(int x, int y, const std::string& s, int maxWidth, uint16_t colo
     if (keep > static_cast<int>(s.size())) {
         keep = static_cast<int>(s.size());
     }
+#ifdef ORBIT_DIAG_REMOTE
+    ESP_LOGI("uiview", "T x=%d y=%d f=0: %s..", x, y, s.c_str());
+#endif
     drawSpan(x, y, s.data(), keep, color, 0);
     drawSpan(x + keep * adv, y, "..", 2, color, 0);
 }
