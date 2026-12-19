@@ -12,10 +12,9 @@ struct Rgb332Target {
     int side;
     int srcW;
     int srcH;
-    int dstW;
-    int dstH;
-    int offX;
-    int offY;
+    int crop;
+    int cropX;
+    int cropY;
 };
 
 uint8_t packRgb332(uint16_t px) {
@@ -38,19 +37,18 @@ int drawBlock(JPEGDRAW* draw) {
     const int y0 = draw->y;
     const int x1 = x0 + used;
     const int y1 = y0 + draw->iHeight;
-    for (int ty = 0; ty < target->dstH; ++ty) {
-        const int sy = (ty * target->srcH) / target->dstH;
+    for (int ty = 0; ty < target->side; ++ty) {
+        const int sy = target->cropY + (ty * target->crop) / target->side;
         if (sy < y0 || sy >= y1) {
             continue;
         }
         const uint16_t* row = draw->pPixels + static_cast<size_t>(sy - y0) * draw->iWidth;
-        const int outY = target->offY + ty;
-        for (int tx = 0; tx < target->dstW; ++tx) {
-            const int sx = (tx * target->srcW) / target->dstW;
+        for (int tx = 0; tx < target->side; ++tx) {
+            const int sx = target->cropX + (tx * target->crop) / target->side;
             if (sx < x0 || sx >= x1) {
                 continue;
             }
-            target->out[static_cast<size_t>(outY) * target->side + target->offX + tx] =
+            target->out[static_cast<size_t>(ty) * target->side + tx] =
                 packRgb332(row[sx - x0]);
         }
     }
@@ -79,51 +77,16 @@ bool jpegToRgb332(const uint8_t* jpeg, size_t len, int outSide, uint8_t* out) {
         if (srcW <= 0 || srcH <= 0) {
             break;
         }
-        int dstW = outSide;
-        int dstH = outSide;
-        if (srcW >= srcH) {
-            dstH = (outSide * srcH) / srcW;
-        } else {
-            dstW = (outSide * srcW) / srcH;
+        const int crop = srcW < srcH ? srcW : srcH;
+        if (crop < 1) {
+            break;
         }
-        if (dstW < 1) {
-            dstW = 1;
-        }
-        if (dstH < 1) {
-            dstH = 1;
-        }
-        Rgb332Target target = {out, outSide, srcW, srcH, dstW, dstH, (outSide - dstW) / 2,
-                               (outSide - dstH) / 2};
+        Rgb332Target target = {out, outSide, srcW, srcH, crop, (srcW - crop) / 2,
+                               (srcH - crop) / 2};
         decoder->setUserPointer(&target);
         decoder->setPixelType(RGB565_LITTLE_ENDIAN);
         if (decoder->decode(0, 0, 0) != 1) {
             break;
-        }
-        uint32_t sumR = 0;
-        uint32_t sumG = 0;
-        uint32_t sumB = 0;
-        const size_t count = static_cast<size_t>(dstW) * static_cast<size_t>(dstH);
-        for (int ty = 0; ty < dstH; ++ty) {
-            const size_t row = static_cast<size_t>(target.offY + ty) * outSide;
-            for (int tx = 0; tx < dstW; ++tx) {
-                const uint8_t v = out[row + target.offX + tx];
-                sumR += (v >> 5) & 0x07;
-                sumG += (v >> 2) & 0x07;
-                sumB += v & 0x03;
-            }
-        }
-        const uint8_t r3 = static_cast<uint8_t>((sumR * 7 + count * 8) / (count * 8) & 0x07);
-        const uint8_t g3 = static_cast<uint8_t>((sumG * 7 + count * 8) / (count * 8) & 0x07);
-        const uint8_t b2 = static_cast<uint8_t>((sumB * 3 + count * 4) / (count * 8) & 0x03);
-        const uint8_t bg = static_cast<uint8_t>((r3 << 5) | (g3 << 2) | b2);
-        for (int y = 0; y < outSide; ++y) {
-            const bool insideY = y >= target.offY && y < target.offY + dstH;
-            for (int x = 0; x < outSide; ++x) {
-                const bool insideX = x >= target.offX && x < target.offX + dstW;
-                if (!insideY || !insideX) {
-                    out[static_cast<size_t>(y) * outSide + x] = bg;
-                }
-            }
         }
         ok = true;
     } while (false);
