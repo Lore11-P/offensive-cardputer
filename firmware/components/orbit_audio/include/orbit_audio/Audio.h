@@ -8,6 +8,7 @@
 
 
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -28,6 +29,10 @@ void end();
 
 
 bool playFile(const std::string& path, volatile bool* stopFlag);
+
+typedef int (*AudioStreamRead)(void* ctx, uint8_t* dst, size_t max);
+bool playStream(AudioStreamRead readFn, void* ctx, uint32_t durationMsHint,
+                volatile bool* stopFlag);
 
 
 void beep(uint16_t hz, uint16_t ms);

@@ -15,6 +15,7 @@
 #include <mbedtls/md.h>
 
 #include "SubsonicJson.h"
+#include "orbit_bitchat/JpegToRgb332.h"
 #include "orbit_settings/Settings.h"
 
 namespace orbit_audio {
@@ -383,6 +384,164 @@ bool navidromeDownload(const std::string& songId, const std::string& suffix,
         ESP_LOGI(kTag, "scarico %s completato", destPath.c_str());
     }
     return ok;
+}
+
+NdStream::NdStream() = default;
+
+NdStream::~NdStream() {
+    close();
+}
+
+bool NdStream::open(const std::string& songId, const std::string& suffix,
+                    std::string* error) {
+    close();
+    if (!navidromeConfigured()) {
+        setError(error, "Navidrome non configurato.");
+        return false;
+    }
+    std::string extra = "id=" + urlEncode(songId);
+    std::string suffixLower = suffix;
+    for (char& c : suffixLower) {
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    if (suffixLower != "mp3") {
+        extra += "&format=mp3";
+    }
+
+    esp_http_client_config_t config = {};
+    const std::string url = endpoint("stream", extra, false);
+    ESP_LOGI(kTag, "STREAM %s", maskUrl(url).c_str());
+    config.url = url.c_str();
+    config.timeout_ms = 10000;
+    config.buffer_size = 2048;
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    config.disable_auto_redirect = true;
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) {
+        ESP_LOGE(kTag, "STREAM init failed");
+        setError(error, "Client HTTP non disponibile.");
+        return false;
+    }
+    esp_http_client_set_header(client, "User-Agent", kClient);
+
+    bool ok = false;
+    do {
+        const esp_err_t openErr = esp_http_client_open(client, 0);
+        if (openErr != ESP_OK) {
+            ESP_LOGE(kTag, "STREAM open err=%s", esp_err_to_name(openErr));
+            setError(error, "Server non raggiungibile.");
+            break;
+        }
+        const int64_t headers = esp_http_client_fetch_headers(client);
+        const int status = esp_http_client_get_status_code(client);
+        ESP_LOGI(kTag, "STREAM status=%d headers=%ld contentLen=%lld", status,
+                 static_cast<long>(headers),
+                 static_cast<long long>(esp_http_client_get_content_length(client)));
+        if (headers < 0) {
+            ESP_LOGE(kTag, "STREAM headers err=%ld", static_cast<long>(headers));
+            setError(error, "Server non raggiungibile.");
+            break;
+        }
+        if (status != 200) {
+            ESP_LOGW(kTag, "STREAM HTTP %d", status);
+            setError(error, "HTTP " + std::to_string(status));
+            break;
+        }
+        ok = true;
+    } while (false);
+
+    if (!ok) {
+        esp_http_client_close(client);
+        esp_http_client_cleanup(client);
+        return false;
+    }
+    client_ = client;
+    opened_ = true;
+    firstRead_ = true;
+    eof_ = false;
+    failed_ = false;
+    return true;
+}
+
+int NdStream::read(uint8_t* dst, size_t max) {
+    if (!opened_ || failed_ || client_ == nullptr) {
+        return -1;
+    }
+    if (eof_) {
+        return 0;
+    }
+    if (dst == nullptr || max == 0) {
+        return -1;
+    }
+    esp_http_client_handle_t client = static_cast<esp_http_client_handle_t>(client_);
+    const int r = esp_http_client_read(client, reinterpret_cast<char*>(dst),
+                                       static_cast<int>(max));
+    if (r > 0) {
+        if (firstRead_) {
+            const bool id3 = r >= 3 && dst[0] == 'I' && dst[1] == 'D' && dst[2] == '3';
+            const bool frame = r >= 2 && dst[0] == 0xFF && (dst[1] & 0xE0) == 0xE0;
+            if (!id3 && !frame) {
+                ESP_LOGW(kTag, "STREAM not mp3 first=%02x %02x", dst[0],
+                         r >= 2 ? dst[1] : 0);
+                failed_ = true;
+                return -1;
+            }
+            firstRead_ = false;
+        }
+        return r;
+    }
+    if (r == 0) {
+        if (!esp_http_client_is_complete_data_received(client)) {
+            ESP_LOGW(kTag, "STREAM incomplete");
+            failed_ = true;
+            return -1;
+        }
+        eof_ = true;
+        return 0;
+    }
+    ESP_LOGE(kTag, "STREAM read err=%d", r);
+    failed_ = true;
+    return -1;
+}
+
+void NdStream::close() {
+    if (client_ != nullptr) {
+        esp_http_client_handle_t client = static_cast<esp_http_client_handle_t>(client_);
+        esp_http_client_close(client);
+        esp_http_client_cleanup(client);
+    }
+    client_ = nullptr;
+    opened_ = false;
+    firstRead_ = true;
+    eof_ = false;
+    failed_ = false;
+}
+
+bool navidromeCover(const std::string& coverArtId, int side, uint8_t* rgb332Out,
+                    std::string* error) {
+    if (coverArtId.empty() || side < 8 || side > 128 || rgb332Out == nullptr) {
+        setError(error, "Copertina non disponibile.");
+        return false;
+    }
+    if (!navidromeConfigured()) {
+        setError(error, "Navidrome non configurato.");
+        return false;
+    }
+    const std::string extra =
+        "id=" + urlEncode(coverArtId) + "&size=" + std::to_string(side);
+    if (!httpGetText(endpoint("getCoverArt", extra, false), error)) {
+        return false;
+    }
+    if (!orbit_bitchat::jpegToRgb332(reinterpret_cast<const uint8_t*>(s_body),
+                                     s_bodyLen, side, rgb332Out)) {
+        ESP_LOGW(kTag, "COVER decode failed bytes=%u side=%d",
+                 static_cast<unsigned>(s_bodyLen), side);
+        setError(error, "Copertina non disponibile.");
+        return false;
+    }
+    return true;
 }
 
 }  

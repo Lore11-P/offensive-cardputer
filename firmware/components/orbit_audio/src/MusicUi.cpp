@@ -1,6 +1,7 @@
 #include "orbit_audio/Audio.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -18,6 +19,7 @@
 #include "Ui.h"
 #include "orbit_compat.h"
 #include "orbit_store/Store.h"
+#include "AudioInternal.h"
 #include "Navidrome.h"
 
 
@@ -47,12 +49,15 @@ struct Track {
     std::string title;
     std::string id;
     std::string suffix;
+    std::string coverArt;
+    int durationSec = 0;
 };
 
 struct Album {
     std::string name;
     std::string path;
     int count = 0;
+    std::string coverArt;
 };
 
 volatile bool s_stopRequested = false;
@@ -60,13 +65,34 @@ volatile bool s_taskDone = false;
 volatile bool s_taskOk = false;
 
 struct PlayerTaskArgs {
+    bool remote = false;
     std::string path;
+    std::string songId;
+    std::string suffix;
+    uint32_t durationMsHint = 0;
     volatile bool* stop = nullptr;
 };
 
+int streamReadTrampoline(void* ctx, uint8_t* dst, size_t max) {
+    return static_cast<NdStream*>(ctx)->read(dst, max);
+}
+
 void playerTask(void* arg) {
     PlayerTaskArgs* args = static_cast<PlayerTaskArgs*>(arg);
-    s_taskOk = playFile(args->path, args->stop);
+    if (args->remote) {
+        NdStream stream;
+        std::string error;
+        bool ok = false;
+        if (stream.open(args->songId, args->suffix, &error)) {
+            ok = playStream(streamReadTrampoline, &stream, args->durationMsHint, args->stop);
+        } else {
+            internal::setError(error.empty() ? "Stream non disponibile." : error.c_str());
+        }
+        stream.close();
+        s_taskOk = ok;
+    } else {
+        s_taskOk = playFile(args->path, args->stop);
+    }
     delete args;
     s_taskDone = true;
     vTaskDelete(nullptr);
@@ -398,6 +424,25 @@ public:
         side_ = side;
     }
 
+    bool loadRemote(const std::string& coverArtId) {
+        reset();
+        if (coverArtId.empty()) {
+            return false;
+        }
+        uint8_t* pixels = new (std::nothrow) uint8_t[kCoverSide * kCoverSide];
+        if (pixels == nullptr) {
+            return false;
+        }
+        std::string error;
+        if (!navidromeCover(coverArtId, kCoverSide, pixels, &error)) {
+            delete[] pixels;
+            return false;
+        }
+        pixels_ = pixels;
+        side_ = kCoverSide;
+        return true;
+    }
+
     bool ready() const {
         return pixels_ != nullptr;
     }
@@ -462,58 +507,103 @@ void drawVolume(int x, int y, int width) {
     }
 }
 
+struct PlayerDrawState {
+    bool valid = false;
+    int index = -1;
+    uint32_t duration = 0;
+    int second = -1;
+    int volume = -1;
+    int paused = -1;
+    int running = -1;
+};
+
 void drawPlayer(const Track& track, const Album& album, int index, int count,
-                const Cover& cover, bool paused) {
-    display::clear(display::C(display::T_bg));
-    display::header("Musica", fit(asciiLabel(album.name), 100, 0));
-
-    constexpr int kCoverY = 24;
-    const int coverX = display::width() - kCoverSide - 8;
-    drawCover(cover, coverX, kCoverY);
-
+                const Cover& cover, bool paused, PlayerDrawState& st) {
     const int colX = 8;
+    const int coverX = display::width() - kCoverSide - 8;
     const int colW = coverX - colX - 8;
-
-    display::text(colX, 26, fit(asciiLabel(trackLabel(track)), colW, 2),
-                  display::C(display::T_acc), 2);
-    const bool running = orbit_audio::active();
-    const char* status = paused ? "in pausa" : (running ? "in riproduzione" : "apertura...");
-    display::text(colX, 38, status,
-                  paused || !running ? display::C(display::T_dim)
-                                     : display::C(display::T_text), 0);
-
     const uint32_t total = orbit_audio::durationMs();
     const uint32_t current = orbit_audio::positionMs();
-    const float fraction =
-        total > 0 ? std::min(1.0f, static_cast<float>(current) / static_cast<float>(total))
-                  : 0.0f;
-    display::progressBar(colX, 50, colW, 5, fraction, display::C(display::T_acc));
-    display::text(colX, 58, formatTime(current / 1000), display::C(display::T_dim), 0);
-    const std::string totalText = total > 0 ? formatTime(total / 1000) : "--:--";
-    display::text(colX + colW - display::textWidth(totalText, 0), 58, totalText,
-                  display::C(display::T_dim), 0);
+    const bool running = orbit_audio::active();
+    const int curSec = static_cast<int>(current / 1000);
+    const int vol = orbit_audio::volume();
+    const bool direct = !display::framebufferActive();
+    const char* statusText =
+        paused ? "in pausa" : (running ? "in riproduzione" : "apertura...");
+    const uint16_t statusColor = paused || !running ? display::C(display::T_dim)
+                                                    : display::C(display::T_text);
 
-    drawVolume(colX, 72, colW);
-    char volText[24];
-    std::snprintf(volText, sizeof(volText), "volume %d/21", orbit_audio::volume());
-    display::text(colX, 83, volText, display::C(display::T_dim), 0);
-    char pos[24];
-    std::snprintf(pos, sizeof(pos), "%d/%d", index + 1, count);
-    display::text(colX + colW - display::textWidth(pos, 0), 83, pos,
-                  display::C(display::T_dim), 0);
+    if (!direct || !st.valid || st.index != index || st.duration != total) {
+        display::clear(display::C(display::T_bg));
+        display::header("Musica", fit(asciiLabel(album.name), 100, 0));
+        constexpr int kCoverY = 24;
+        drawCover(cover, coverX, kCoverY);
+        display::text(colX, 26, fit(asciiLabel(trackLabel(track)), colW, 2),
+                      display::C(display::T_acc), 2);
+        display::text(colX, 38, statusText, statusColor, 0);
+        const float fraction =
+            total > 0 ? std::min(1.0f, static_cast<float>(current) / static_cast<float>(total))
+                      : 0.0f;
+        display::progressBar(colX, 50, colW, 5, fraction, display::C(display::T_acc));
+        display::text(colX, 58, formatTime(current / 1000), display::C(display::T_dim), 0);
+        const std::string totalText = total > 0 ? formatTime(total / 1000) : "--:--";
+        display::text(colX + colW - display::textWidth(totalText, 0), 58, totalText,
+                      display::C(display::T_dim), 0);
+        drawVolume(colX, 72, colW);
+        char volText[24];
+        std::snprintf(volText, sizeof(volText), "volume %d/21", vol);
+        display::text(colX, 83, volText, display::C(display::T_dim), 0);
+        char pos[24];
+        std::snprintf(pos, sizeof(pos), "%d/%d", index + 1, count);
+        display::text(colX + colW - display::textWidth(pos, 0), 83, pos,
+                      display::C(display::T_dim), 0);
+        display::footer("ENTER=pausa ,/=brano ;.=vol `");
+        display::push();
+        st.valid = true;
+        st.index = index;
+        st.duration = total;
+        st.second = curSec;
+        st.volume = vol;
+        st.paused = paused ? 1 : 0;
+        st.running = running ? 1 : 0;
+        return;
+    }
 
-    display::footer("ENTER=pausa ,/=brano ;.=vol `");
+    auto& d = display::g();
+    const uint16_t bg = display::C(display::T_bg);
+    if (st.paused != (paused ? 1 : 0) || st.running != (running ? 1 : 0)) {
+        d.fillRect(colX, 37, colW, 11, bg);
+        display::text(colX, 38, statusText, statusColor, 0);
+    }
+    if (st.second != curSec) {
+        const float fraction =
+            total > 0 ? std::min(1.0f, static_cast<float>(current) / static_cast<float>(total))
+                      : 0.0f;
+        display::progressBar(colX, 50, colW, 5, fraction, display::C(display::T_acc));
+        d.fillRect(colX, 57, 52, 10, bg);
+        display::text(colX, 58, formatTime(current / 1000), display::C(display::T_dim), 0);
+    }
+    if (st.volume != vol) {
+        d.fillRect(colX, 72, colW, 9, bg);
+        drawVolume(colX, 72, colW);
+        d.fillRect(colX, 82, 92, 10, bg);
+        char volText[24];
+        std::snprintf(volText, sizeof(volText), "volume %d/21", vol);
+        display::text(colX, 83, volText, display::C(display::T_dim), 0);
+    }
     display::push();
+    st.second = curSec;
+    st.volume = vol;
+    st.paused = paused ? 1 : 0;
+    st.running = running ? 1 : 0;
 }
+
 
 void setVolumeRelative(int delta) {
     orbit_audio::setVolume(orbit_audio::volume() + delta);
 }
 
-using TrackResolver = std::function<bool(const Track&, std::string&, std::string&)>;
-
-void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIndex,
-               TrackResolver resolver = nullptr) {
+void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIndex) {
     if (tracks.empty()) {
         return;
     }
@@ -523,7 +613,12 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
     }
 
     Cover cover;
-    cover.load(album.path);
+    if (!album.path.empty()) {
+        cover.load(album.path);
+    }
+    bool coverTried = false;
+    bool fbReleased = false;
+    PlayerDrawState drawState;
 
     int index = std::max(0, std::min(startIndex, static_cast<int>(tracks.size()) - 1));
     bool showError = false;
@@ -534,16 +629,26 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
 
     for (;;) {
         const Track& track = tracks[index];
-        ESP_LOGI(kTag, "riproduco %s", track.path.c_str());
-
-        std::string resolvedPath = track.path;
-        if (resolver) {
-            std::string resolveError;
-            if (!resolver(track, resolvedPath, resolveError)) {
+        ESP_LOGI(kTag, "riproduco %s", trackLabel(track).c_str());
+        const bool remote = !track.id.empty();
+        if (remote) {
+            std::string wifiError;
+            if (!orbit_store::ensureWifi(&wifiError)) {
                 showError = true;
                 errorTrack = asciiLabel(trackLabel(track));
-                resolveDetail = resolveError;
+                resolveDetail = wifiError.empty() ? "WiFi non connesso." : wifiError;
                 break;
+            }
+            if (!fbReleased) {
+                fbReleased = display::releaseFramebuffer();
+            }
+            if (!coverTried) {
+                coverTried = true;
+                const std::string coverId =
+                    track.coverArt.empty() ? album.coverArt : track.coverArt;
+                if (!coverId.empty()) {
+                    cover.loadRemote(coverId);
+                }
             }
         }
 
@@ -556,7 +661,13 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
             ui::message("Musica", {"!Memoria insufficiente."}, asciiLabel(album.name));
             break;
         }
-        args->path = resolvedPath;
+        args->remote = remote;
+        args->path = track.path;
+        args->songId = track.id;
+        args->suffix = track.suffix;
+        args->durationMsHint = track.durationSec > 0
+                                   ? static_cast<uint32_t>(track.durationSec) * 1000u
+                                   : 0u;
         args->stop = &s_stopRequested;
         if (xTaskCreate(playerTask, "orbit_play", kPlayerTaskStack, args,
                         kPlayerTaskPriority, nullptr) != pdPASS) {
@@ -567,7 +678,7 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
 
         bool paused = false;
         bool started = false;
-        int action = 0;  
+        int action = 0;
         uint32_t startedAt = millis();
         uint32_t lastDraw = 0;
         uint32_t nextVolume = 0;
@@ -621,8 +732,8 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
                 }
                 break;
             }
-            if (!started && !paused && millis() - startedAt > 6000) {
-                ESP_LOGW(kTag, "timeout avvio %s", resolvedPath.c_str());
+            if (!started && !paused && millis() - startedAt > 8000) {
+                ESP_LOGW(kTag, "timeout avvio %s", trackLabel(track).c_str());
                 showError = true;
                 errorTrack = asciiLabel(trackLabel(track));
                 action = 2;
@@ -632,7 +743,7 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
             if (millis() - lastDraw > 250) {
                 lastDraw = millis();
                 drawPlayer(track, album, index, static_cast<int>(tracks.size()), cover,
-                           paused);
+                           paused, drawState);
             }
             delay(10);
         }
@@ -664,6 +775,12 @@ void runPlayer(const std::vector<Track>& tracks, const Album& album, int startIn
     setPaused(false);
     if (!decoderStuck) {
         end();
+    }
+    if (fbReleased) {
+        if (!display::restoreFramebuffer()) {
+            orbit_store::wifiShutdownDriver();
+            display::restoreFramebuffer();
+        }
     }
     if (showError && !decoderStuck) {
         const std::string detail = resolveDetail.empty() ? std::string(lastError()) : resolveDetail;
@@ -759,64 +876,217 @@ void runMusic() {
     menu.run(true);
 }
 
+constexpr uint16_t kRwBg = 0xEF1A;
+constexpr uint16_t kRwCard = 0xFFDE;
+constexpr uint16_t kRwInk = 0x18C3;
+constexpr uint16_t kRwMuted = 0x6B2B;
+constexpr uint16_t kRwHair = 0xDE98;
+constexpr uint16_t kRwShadow = 0xCE36;
+constexpr uint16_t kRwPlank = 0xF79C;
+constexpr uint16_t kRwPlankHi = 0xFFDE;
+constexpr uint16_t kRwPlankEdge = 0xCDF5;
+constexpr uint16_t kRwVinyl = 0x18C3;
+constexpr uint16_t kRwVinylHi = 0x2964;
+constexpr uint16_t kRwVinylDeep = 0x10A2;
+constexpr uint16_t kRwGroove = 0x20E3;
+constexpr uint16_t kRwSpindle = 0xEF5B;
+constexpr uint16_t kRwBrown = 0x8B8C;
+constexpr uint16_t kRwGreen = 0x2CEC;
+constexpr uint16_t kRwSand = 0xEF1A;
+constexpr uint16_t kRwSpines[] = {0x1A3A, 0xB989, 0x10A3, 0xD609, 0x4B6F, 0x89C5,
+                                   0x5928, 0x740B, 0xE447, 0x2232, 0x69EF, 0x3B6D};
+constexpr size_t kRwSpineCount = sizeof(kRwSpines) / sizeof(kRwSpines[0]);
+
+uint16_t spineColorFor(int index) {
+    if (index < 0) {
+        return kRwSpines[0];
+    }
+    return kRwSpines[static_cast<size_t>(index) % kRwSpineCount];
+}
+
+struct WallSlot {
+    std::string id;
+    uint8_t* pixels = nullptr;
+    uint32_t stamp = 0;
+};
+
+class CoverCache {
+public:
+    ~CoverCache() {
+        clear();
+    }
+
+    void clear() {
+        for (WallSlot& slot : slots_) {
+            delete[] slot.pixels;
+            slot.pixels = nullptr;
+            slot.id.clear();
+            slot.stamp = 0;
+        }
+        stamp_ = 0;
+    }
+
+    const uint8_t* get(const std::string& id) {
+        if (id.empty()) {
+            return nullptr;
+        }
+        for (WallSlot& slot : slots_) {
+            if (slot.pixels != nullptr && slot.id == id) {
+                slot.stamp = ++stamp_;
+                return slot.pixels;
+            }
+        }
+        size_t victim = 0;
+        for (size_t i = 0; i < kSlots; ++i) {
+            if (slots_[i].pixels == nullptr) {
+                victim = i;
+                break;
+            }
+            if (slots_[i].stamp < slots_[victim].stamp) {
+                victim = i;
+            }
+        }
+        std::string wifiError;
+        orbit_store::ensureWifi(&wifiError);
+        uint8_t* pixels = new (std::nothrow) uint8_t[kCoverSide * kCoverSide];
+        if (pixels == nullptr) {
+            return nullptr;
+        }
+        std::string error;
+        if (!navidromeCover(id, kCoverSide, pixels, &error)) {
+            delete[] pixels;
+            ESP_LOGW(kTag, "cover %s: %s", id.c_str(), error.c_str());
+            return nullptr;
+        }
+        delete[] slots_[victim].pixels;
+        slots_[victim].pixels = pixels;
+        slots_[victim].id = id;
+        slots_[victim].stamp = ++stamp_;
+        return pixels;
+    }
+
+private:
+    static constexpr size_t kSlots = 3;
+    WallSlot slots_[kSlots];
+    uint32_t stamp_ = 0;
+};
+
+void drawWallCover(const uint8_t* cover, int x, int y, int size, uint16_t fallback) {
+    auto& d = display::g();
+    if (cover != nullptr) {
+        for (int row = 0; row < size; ++row) {
+            const int sy = row * kCoverSide / size;
+            for (int col = 0; col < size; ++col) {
+                const int sx = col * kCoverSide / size;
+                const uint8_t v = cover[sy * kCoverSide + sx];
+                const uint16_t r = (v >> 5) & 0x07;
+                const uint16_t g = (v >> 2) & 0x07;
+                const uint16_t b = v & 0x03;
+                const uint16_t color = static_cast<uint16_t>(
+                    (((r << 2) | (r >> 1)) << 11) | (((g << 3) | g) << 5) |
+                    ((b << 3) | (b << 1) | (b >> 1)));
+                d.drawPixel(x + col, y + row, color);
+            }
+        }
+        d.drawRect(x, y, size, size, kRwHair);
+        return;
+    }
+    d.fillRect(x, y, size, size, fallback);
+    for (int k = 0; k < 5; ++k) {
+        d.fillRect(x + size * (8 + 12 * k) / 64, y + size * 20 / 64, size * 6 / 64,
+                   size * 24 / 64, kRwBrown);
+    }
+    d.drawRect(x, y, size, size, kRwHair);
+}
+
+void drawAlbumWall(const std::vector<NdAlbum>& albums, int sel, const uint8_t* cover) {
+    display::clear(kRwBg);
+    auto& d = display::g();
+    display::text(8, 2, "RECORD WALL", kRwInk, 2);
+    d.fillRect(0, 15, display::width(), 1, kRwHair);
+    char counter[24];
+    std::snprintf(counter, sizeof(counter), "%02d/%02d", sel + 1,
+                  static_cast<int>(albums.size()));
+    display::text(140, 5, counter, kRwMuted, 0);
+    d.fillCircle(180, 8, 2, kRwGreen);
+    display::text(186, 4, "CONNESSO", kRwMuted, 0);
+
+    d.fillCircle(128, 53, 31, kRwVinyl);
+    d.drawCircle(128, 53, 26, kRwVinylHi);
+    d.drawCircle(128, 53, 22, kRwGroove);
+    d.fillCircle(120, 52, 31, kRwVinyl);
+    d.drawCircle(120, 52, 26, kRwVinylHi);
+    d.drawCircle(120, 52, 22, kRwGroove);
+
+    const uint16_t albumColor = spineColorFor(sel);
+    d.fillRect(82, 20, 64, 64, kRwShadow);
+    drawWallCover(cover, 80, 18, kCoverSide, albumColor);
+
+    d.fillRoundRect(54, 87, 136, 21, 4, kRwShadow);
+    d.fillRoundRect(52, 84, 136, 21, 4, kRwCard);
+    d.drawRoundRect(52, 84, 136, 21, 4, kRwHair);
+    d.fillRect(59, 96, 2, 4, kRwMuted);
+    d.fillRect(63, 93, 2, 7, kRwMuted);
+    d.fillRect(67, 95, 2, 5, kRwMuted);
+    const NdAlbum& album = albums[sel];
+    display::text(74, 85, fit(asciiLabel(album.name), 108, 2), kRwInk, 2);
+    display::text(74, 96, fit(asciiLabel(album.artist), 108, 0), kRwMuted, 0);
+
+    constexpr int kSpines = 18;
+    constexpr int kX[kSpines] = {36, 46, 55, 66, 76, 87, 97, 106, 116,
+                                 125, 135, 144, 154, 164, 173, 183, 192, 202};
+    constexpr int kW[kSpines] = {7, 6, 7, 6, 7, 7, 6, 7, 6, 7, 6, 7, 7, 6, 7, 6, 7, 6};
+    constexpr int kH[kSpines] = {24, 20, 15, 14, 15, 14, 15, 14, 15,
+                                 14, 15, 14, 15, 14, 15, 15, 22, 18};
+    const uint16_t kCol[kSpines] = {kRwSpines[0], kRwSpines[1], kRwSpines[2], kRwSand,
+                                    kRwSpines[4], kRwSpines[6], kRwSpines[5], kRwSpines[8],
+                                    kRwSand,     kRwSpines[2], kRwSpines[3], kRwSpines[7],
+                                    kRwSpines[11], kRwSpines[4], kRwSpines[5], kRwSpines[8],
+                                    kRwSpines[9], kRwSpines[10]};
+    const int albumCount = static_cast<int>(albums.size());
+    int active = 0;
+    if (albumCount > 1) {
+        active = static_cast<int>(
+            std::lround(static_cast<double>(sel) * 17.0 / static_cast<double>(albumCount - 1)));
+        if (active < 0) {
+            active = 0;
+        }
+        if (active > 17) {
+            active = 17;
+        }
+    }
+    for (int k = 0; k < kSpines; ++k) {
+        if (k == active) {
+            continue;
+        }
+        const int y = 120 - kH[k];
+        d.fillRect(kX[k], y, kW[k], kH[k], kCol[k]);
+        d.fillRect(kX[k] + kW[k], y + 1, 1, kH[k] - 1, kRwShadow);
+        d.fillRect(kX[k], y, kW[k], 1, kRwPlankHi);
+        if (kCol[k] == kRwSand) {
+            d.drawRect(kX[k], y, kW[k], kH[k], kRwPlankEdge);
+        }
+    }
+    const int yActive = 117 - kH[active];
+    d.fillRect(kX[active], yActive, kW[active], kH[active], albumColor);
+    d.drawRect(kX[active] - 1, 116 - kH[active], kW[active] + 2, kH[active] + 2, kRwInk);
+
+    d.fillRoundRect(24, 120, 192, 5, 2, kRwPlank);
+    d.fillRect(26, 121, 188, 1, kRwPlankHi);
+    d.fillRect(26, 123, 188, 1, kRwPlankEdge);
+    d.fillRect(28, 125, 184, 1, kRwPlankEdge);
+
+    const std::string hint = fit("SU/GIU SCEGLI  INVIO APRI  ` ESCI", 232, 0);
+    display::text((display::width() - display::textWidth(hint, 0)) / 2, 127, hint,
+                  kRwMuted, 0);
+    display::push();
+}
+
 void drawStatus(const std::string& title, const std::string& line) {
     display::clear(display::C(display::T_bg));
     display::header(title, "Navidrome");
     display::text(8, 42, fit(line, display::width() - 16, 2), display::C(display::T_text), 2);
     display::push();
-}
-
-void drawDownload(const std::string& title, size_t done, size_t total) {
-    display::clear(display::C(display::T_bg));
-    display::header("Navidrome", fit(asciiLabel(title), 140, 0));
-    display::text(8, 30, "Scarico dal server...", display::C(display::T_text), 2);
-    const float fraction =
-        total > 0 ? std::min(1.0f, static_cast<float>(done) / static_cast<float>(total)) : 0.0f;
-    display::progressBar(8, 48, display::width() - 16, 6, fraction, display::C(display::T_acc));
-    char line[48];
-    if (total > 0) {
-        std::snprintf(line, sizeof(line), "%u%%  %u KB",
-                      static_cast<unsigned>(fraction * 100.0f),
-                      static_cast<unsigned>(done / 1024));
-    } else {
-        std::snprintf(line, sizeof(line), "%u KB", static_cast<unsigned>(done / 1024));
-    }
-    display::text(8, 60, line, display::C(display::T_dim), 0);
-    display::push();
-}
-
-bool downloadTrack(const Track& track, std::string& path, std::string& error) {
-    if (!orbit_store::mountSd()) {
-        error = "microSD non montata.";
-        return false;
-    }
-    std::string wifiError;
-    if (!orbit_store::ensureWifi(&wifiError)) {
-        error = wifiError.empty() ? "WiFi non connesso." : wifiError;
-        return false;
-    }
-    const std::string dest = "/sd/navidrome.mp3";
-    const std::string title = trackLabel(track);
-    drawDownload(title, 0, 0);
-    const bool ok = navidromeDownload(track.id, track.suffix, dest,
-                                      [title](size_t done, size_t total) {
-                                          drawDownload(title, done, total);
-                                      },
-                                      &error);
-    orbit_store::wifiShutdownDriver();
-    if (!ok) {
-        return false;
-    }
-    path = dest;
-    return true;
-}
-
-void playNavidromeTracks(const std::vector<Track>& tracks, const std::string& albumName,
-                         int index) {
-    Album album;
-    album.name = albumName;
-    album.count = static_cast<int>(tracks.size());
-    runPlayer(tracks, album, index, downloadTrack);
 }
 
 void openNavidromeAlbum(const NdAlbum& album) {
@@ -840,10 +1110,16 @@ void openNavidromeAlbum(const NdAlbum& album) {
         track.title = song.title;
         track.id = song.id;
         track.suffix = song.suffix;
+        track.coverArt = song.coverArt;
+        track.durationSec = song.duration;
         tracks.push_back(track);
     }
     const std::string albumName =
         album.artist.empty() ? album.name : album.artist + " - " + album.name;
+    Album playerAlbum;
+    playerAlbum.name = albumName;
+    playerAlbum.count = static_cast<int>(tracks.size());
+    playerAlbum.coverArt = album.coverArt;
 
     MenuManager menu(fit(asciiLabel(album.name), display::width() - 24, 2), "Navidrome");
     for (size_t i = 0; i < songs.size(); ++i) {
@@ -851,8 +1127,8 @@ void openNavidromeAlbum(const NdAlbum& album) {
         if (songs[i].duration > 0) {
             label += "  " + formatTime(static_cast<uint32_t>(songs[i].duration));
         }
-        menu.addItem(label, "music", [&tracks, &albumName, i] {
-            playNavidromeTracks(tracks, albumName, static_cast<int>(i));
+        menu.addItem(label, "music", [&tracks, &playerAlbum, i] {
+            runPlayer(tracks, playerAlbum, static_cast<int>(i));
         });
     }
     menu.setHint("ENTER=riproduci  `=indietro");
@@ -889,24 +1165,52 @@ void runNavidrome() {
         ui::message("Navidrome", {"!Album non disponibili.", error}, "Audio");
         return;
     }
-
-    MenuManager menu("Navidrome", "Audio");
-    for (const NdAlbum& album : albums) {
-        const std::string full =
-            album.artist.empty() ? album.name : album.artist + " - " + album.name;
-        const std::string label = fit(asciiLabel(full), display::width() - 46, 2) + " (" +
-                                  std::to_string(album.songCount) + ")";
-        menu.addItem(label, "music", [album] { openNavidromeAlbum(album); });
-    }
     if (albums.empty()) {
-        menu.addItem("Nessun album", "music", [] {}, false);
+        ui::message("Navidrome", {"Nessun album nella libreria."}, "Audio");
+        return;
     }
-    menu.setHint("ENTER=album  `=indietro");
-    menu.run(true);
+
+    CoverCache covers;
+    int sel = 0;
+    bool leave = false;
+    navigation::waitRelease();
+    while (!leave) {
+        drawAlbumWall(albums, sel, covers.get(albums[sel].coverArt));
+        int nextSel = sel;
+        bool openAlbum = false;
+        for (;;) {
+            const navigation::EventData ev = navigation::poll();
+            const int albumCount = static_cast<int>(albums.size());
+            if (ev.type == navigation::Event::Back) {
+                leave = true;
+                break;
+            }
+            if (ev.type == navigation::Event::Up || ev.type == navigation::Event::Left) {
+                nextSel = (nextSel + albumCount - 1) % albumCount;
+                drawAlbumWall(albums, nextSel, covers.get(albums[nextSel].coverArt));
+            } else if (ev.type == navigation::Event::Down ||
+                       ev.type == navigation::Event::Right) {
+                nextSel = (nextSel + 1) % albumCount;
+                drawAlbumWall(albums, nextSel, covers.get(albums[nextSel].coverArt));
+            } else if (ev.type == navigation::Event::Select) {
+                openAlbum = true;
+                break;
+            }
+            delay(20);
+        }
+        if (leave) {
+            break;
+        }
+        if (openAlbum) {
+            sel = nextSel;
+            covers.clear();
+            openNavidromeAlbum(albums[sel]);
+        }
+    }
+    navigation::waitRelease();
 }
 
 }  
-
 void runMenu() {
     MenuManager menu("Audio", "Home");
     menu.addItem("Musica", "music", [] { runMusic(); });

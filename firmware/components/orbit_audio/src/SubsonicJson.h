@@ -465,6 +465,12 @@ inline bool parseAlbums(const char* data, size_t size, std::vector<NdAlbum>& out
                                           if (f == "artist") {
                                               return parseString(v, end, &album.artist);
                                           }
+                                          if (f == "coverArt") {
+                                              if (v < end && *v == '"') {
+                                                  return parseString(v, end, &album.coverArt);
+                                              }
+                                              return skipValue(v, end, 3);
+                                          }
                                           if (f == "songCount") {
                                               double number = 0.0;
                                               if (!parseNumber(v, end, number)) {
@@ -519,6 +525,12 @@ inline bool parseAlbumSongs(const char* data, size_t size, std::vector<NdSong>& 
                                           }
                                           if (f == "suffix") {
                                               return parseString(v, end, &song.suffix);
+                                          }
+                                          if (f == "coverArt") {
+                                              if (v < end && *v == '"') {
+                                                  return parseString(v, end, &song.coverArt);
+                                              }
+                                              return skipValue(v, end, 3);
                                           }
                                           if (f == "duration") {
                                               double number = 0.0;

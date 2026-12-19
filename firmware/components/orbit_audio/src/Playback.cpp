@@ -378,6 +378,113 @@ bool playWav(FILE* file, long fileSize, volatile bool* stopFlag) {
     return ok;
 }
 
+template <typename Refill, typename OnStart>
+bool decodeMp3Loop(Refill&& refill, OnStart&& onStart, volatile bool* stopFlag) {
+    std::unique_ptr<uint8_t[]> input(new (std::nothrow) uint8_t[kMp3InputBytes]);
+    std::unique_ptr<int16_t[]> pcm(
+        new (std::nothrow) int16_t[MINIMP3_MAX_SAMPLES_PER_FRAME]);
+    std::unique_ptr<mp3dec_t> decoder(new (std::nothrow) mp3dec_t);
+    if (input == nullptr || pcm == nullptr || decoder == nullptr) {
+        internal::setError("Memoria insufficiente (MP3)");
+        return false;
+    }
+    mp3dec_init(decoder.get());
+
+    size_t available = 0;
+    size_t pos = 0;
+    bool eof = false;
+    if (!refill(input.get(), available, pos, eof)) {
+        return false;
+    }
+    if (available == pos) {
+        internal::setError("MP3: nessun dato dopo i tag");
+        return false;
+    }
+
+    PlaybackWriter writer;
+    bool started = false;
+    bool ok = true;
+    uint32_t sourceRate = 0;
+    uint64_t positionAccum = 0;
+
+    for (;;) {
+        if (internal::stopRequested(stopFlag)) {
+            ok = false;
+            break;
+        }
+        if (available - pos < 4096 && !eof) {
+            if (!refill(input.get(), available, pos, eof)) {
+                ok = false;
+                break;
+            }
+        }
+        if (available == pos) {
+            break;
+        }
+
+        mp3dec_frame_info_t info = {};
+        const int samples = mp3dec_decode_frame(decoder.get(), input.get() + pos,
+                                                static_cast<int>(available - pos),
+                                                pcm.get(), &info);
+        if (samples > 0) {
+            pos += static_cast<size_t>(info.frame_bytes);
+            if (!started) {
+                sourceRate = static_cast<uint32_t>(info.hz);
+                if (sourceRate < 8000 || sourceRate > 96000) {
+                    internal::setError("MP3: sample rate non valido");
+                    ok = false;
+                    break;
+                }
+                if (!writer.setup(sourceRate, stopFlag)) {
+                    ok = false;
+                    break;
+                }
+                onStart(info);
+                started = true;
+            }
+
+            if (info.channels == 1) {
+                int16_t* samplesOut = pcm.get();
+                for (int i = samples - 1; i >= 0; --i) {
+                    const int16_t sample = samplesOut[i];
+                    samplesOut[i * 2] = sample;
+                    samplesOut[i * 2 + 1] = sample;
+                }
+            }
+            if (!writer.write(pcm.get(), static_cast<size_t>(samples))) {
+                ok = false;
+                break;
+            }
+            positionAccum += static_cast<uint64_t>(samples) * 1000ULL;
+            internal::setPositionMs(static_cast<uint32_t>(
+                std::min<uint64_t>(0xFFFFFFFFULL, positionAccum / sourceRate)));
+        } else if (info.frame_bytes > 0) {
+            pos += static_cast<size_t>(info.frame_bytes);
+        } else {
+            if (eof) {
+                break;
+            }
+            if (available - pos >= kMp3InputBytes - 1) {
+                ++pos;
+            } else {
+                if (!refill(input.get(), available, pos, eof)) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!started) {
+        internal::setError("MP3: nessun frame valido");
+        return false;
+    }
+    if (internal::stopRequested(stopFlag)) {
+        ok = false;
+    }
+    return ok;
+}
+
 bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
     if (fileSize <= 0) {
         internal::setError("MP3 vuoto");
@@ -419,22 +526,9 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
         return false;
     }
 
-    std::unique_ptr<uint8_t[]> input(new (std::nothrow) uint8_t[kMp3InputBytes]);
-    std::unique_ptr<int16_t[]> pcm(
-        new (std::nothrow) int16_t[MINIMP3_MAX_SAMPLES_PER_FRAME]);
-    std::unique_ptr<mp3dec_t> decoder(new (std::nothrow) mp3dec_t);
-    if (input == nullptr || pcm == nullptr || decoder == nullptr) {
-        internal::setError("Memoria insufficiente (MP3)");
-        return false;
-    }
-    mp3dec_init(decoder.get());
-
-    size_t available = 0;
-    size_t pos = 0;
-    bool eof = false;
-    auto refill = [&]() -> bool {
+    auto refill = [&](uint8_t* input, size_t& available, size_t& pos, bool& eof) -> bool {
         if (pos > 0) {
-            std::memmove(input.get(), input.get() + pos, available - pos);
+            std::memmove(input, input + pos, available - pos);
             available -= pos;
             pos = 0;
         }
@@ -453,106 +547,28 @@ bool playMp3(FILE* file, long fileSize, volatile bool* stopFlag) {
             if (static_cast<long>(want) > remain) {
                 want = static_cast<size_t>(remain);
             }
-            const size_t got = std::fread(input.get() + available, 1, want, file);
+            const size_t got = std::fread(input + available, 1, want, file);
             if (got == 0) {
                 eof = true;
                 break;
             }
             available += got;
         }
-        return available > pos;
+        return true;
     };
 
-    if (!refill()) {
-        internal::setError("MP3: nessun dato dopo i tag");
-        return false;
-    }
+    auto onStart = [&](const mp3dec_frame_info_t& info) {
+        const uint32_t bitrate = info.bitrate_kbps > 0
+                                     ? static_cast<uint32_t>(info.bitrate_kbps)
+                                     : 128U;
+        const uint64_t bytes =
+            static_cast<uint64_t>(dataEnd > dataStart ? dataEnd - dataStart : 0);
+        internal::setDurationMs(static_cast<uint32_t>(std::min<uint64_t>(
+            0xFFFFFFFFULL, bytes * 8ULL / bitrate)));
+        internal::markPlaying();
+    };
 
-    PlaybackWriter writer;
-    bool started = false;
-    bool ok = true;
-    uint32_t sourceRate = 0;
-    uint64_t positionAccum = 0;
-
-    for (;;) {
-        if (internal::stopRequested(stopFlag)) {
-            ok = false;
-            break;
-        }
-        if (available - pos < 4096 && !eof) {
-            refill();
-        }
-        if (available == pos) {
-            break;
-        }
-
-        mp3dec_frame_info_t info = {};
-        const int samples = mp3dec_decode_frame(decoder.get(), input.get() + pos,
-                                                static_cast<int>(available - pos),
-                                                pcm.get(), &info);
-        if (samples > 0) {
-            pos += static_cast<size_t>(info.frame_bytes);
-            if (!started) {
-                sourceRate = static_cast<uint32_t>(info.hz);
-                if (sourceRate < 8000 || sourceRate > 96000) {
-                    internal::setError("MP3: sample rate non valido");
-                    ok = false;
-                    break;
-                }
-                if (!writer.setup(sourceRate, stopFlag)) {
-                    ok = false;
-                    break;
-                }
-                const uint32_t bitrate = info.bitrate_kbps > 0
-                                             ? static_cast<uint32_t>(info.bitrate_kbps)
-                                             : 128U;
-                const uint64_t bytes =
-                    static_cast<uint64_t>(dataEnd > dataStart ? dataEnd - dataStart : 0);
-                internal::setDurationMs(static_cast<uint32_t>(std::min<uint64_t>(
-                    0xFFFFFFFFULL, bytes * 8ULL / bitrate)));
-                internal::markPlaying();
-                started = true;
-            }
-
-            if (info.channels == 1) {
-                
-                
-                int16_t* samplesOut = pcm.get();
-                for (int i = samples - 1; i >= 0; --i) {
-                    const int16_t sample = samplesOut[i];
-                    samplesOut[i * 2] = sample;
-                    samplesOut[i * 2 + 1] = sample;
-                }
-            }
-            if (!writer.write(pcm.get(), static_cast<size_t>(samples))) {
-                ok = false;
-                break;
-            }
-            positionAccum += static_cast<uint64_t>(samples) * 1000ULL;
-            internal::setPositionMs(static_cast<uint32_t>(
-                std::min<uint64_t>(0xFFFFFFFFULL, positionAccum / sourceRate)));
-        } else if (info.frame_bytes > 0) {
-            pos += static_cast<size_t>(info.frame_bytes);
-        } else {
-            if (eof) {
-                break;
-            }
-            if (available - pos >= kMp3InputBytes - 1) {
-                ++pos;  
-            } else {
-                refill();
-            }
-        }
-    }
-
-    if (!started) {
-        internal::setError("MP3: nessun frame valido");
-        return false;
-    }
-    if (internal::stopRequested(stopFlag)) {
-        ok = false;
-    }
-    return ok;
+    return decodeMp3Loop(refill, onStart, stopFlag);
 }
 
 }  
@@ -593,6 +609,111 @@ bool playFile(const std::string& path, volatile bool* stopFlag) {
     }
     std::fclose(file);
 
+    if (internal::stopRequested(stopFlag)) {
+        internal::setError("Interrotto");
+        return false;
+    }
+    return ok;
+}
+
+bool playStream(AudioStreamRead readFn, void* ctx, uint32_t durationMsHint,
+                volatile bool* stopFlag) {
+    struct Guard {
+        Guard() {
+            internal::resetPlayback();
+        }
+        ~Guard() {
+            internal::finishPlayback();
+        }
+    } guard;
+    (void)guard;
+
+    if (readFn == nullptr) {
+        internal::setError("Stream non valido");
+        return false;
+    }
+    if (!begin()) {
+        return false;
+    }
+
+    uint8_t head[10] = {0};
+    size_t headLen = 0;
+    while (headLen < sizeof(head)) {
+        const int got = readFn(ctx, head + headLen, sizeof(head) - headLen);
+        if (got < 0) {
+            internal::setError("Connessione interrotta.");
+            return false;
+        }
+        if (got == 0) {
+            break;
+        }
+        headLen += static_cast<size_t>(got);
+    }
+
+    size_t pendingOff = 0;
+    size_t pendingLen = headLen;
+    if (headLen == sizeof(head) && head[0] == 'I' && head[1] == 'D' && head[2] == '3') {
+        const uint32_t tagSize = (static_cast<uint32_t>(head[6] & 0x7F) << 21) |
+                                 (static_cast<uint32_t>(head[7] & 0x7F) << 14) |
+                                 (static_cast<uint32_t>(head[8] & 0x7F) << 7) |
+                                 static_cast<uint32_t>(head[9] & 0x7F);
+        size_t skip = static_cast<size_t>(tagSize) + sizeof(head);
+        if ((head[5] & 0x10) != 0) {
+            skip += 10;
+        }
+        size_t more = skip - sizeof(head);
+        pendingLen = 0;
+        pendingOff = 0;
+        uint8_t scratch[256];
+        while (more > 0) {
+            const size_t want = more < sizeof(scratch) ? more : sizeof(scratch);
+            const int got = readFn(ctx, scratch, want);
+            if (got < 0) {
+                internal::setError("Connessione interrotta.");
+                return false;
+            }
+            if (got == 0) {
+                break;
+            }
+            more -= static_cast<size_t>(got);
+        }
+    }
+
+    auto refill = [&](uint8_t* input, size_t& available, size_t& pos, bool& eof) -> bool {
+        if (pos > 0) {
+            std::memmove(input, input + pos, available - pos);
+            available -= pos;
+            pos = 0;
+        }
+        if (pendingOff < pendingLen) {
+            const size_t n = std::min(pendingLen - pendingOff, kMp3InputBytes - available);
+            std::memcpy(input + available, head + pendingOff, n);
+            available += n;
+            pendingOff += n;
+        }
+        while (available < kMp3InputBytes && !eof) {
+            const int got = readFn(ctx, input + available, kMp3InputBytes - available);
+            if (got < 0) {
+                internal::setError("Connessione interrotta.");
+                return false;
+            }
+            if (got == 0) {
+                eof = true;
+                break;
+            }
+            available += static_cast<size_t>(got);
+        }
+        return true;
+    };
+
+    auto onStart = [&](const mp3dec_frame_info_t&) {
+        internal::markPlaying();
+        if (durationMsHint > 0) {
+            internal::setDurationMs(durationMsHint);
+        }
+    };
+
+    const bool ok = decodeMp3Loop(refill, onStart, stopFlag);
     if (internal::stopRequested(stopFlag)) {
         internal::setError("Interrotto");
         return false;

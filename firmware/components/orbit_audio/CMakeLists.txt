@@ -6,7 +6,7 @@ idf_component_register(
        "third_party/minimp3_impl.c"
   INCLUDE_DIRS "include"
   PRIV_INCLUDE_DIRS "src" "third_party"
-  REQUIRES orbit_ui orbit_hal orbit_store orbit_settings esp_driver_i2s driver
+  REQUIRES orbit_ui orbit_hal orbit_store orbit_settings orbit_bitchat esp_driver_i2s driver
            esp_http_client esp-tls mbedtls json fatfs
 )
 
